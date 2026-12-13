@@ -9,7 +9,7 @@ const API = 'https://www.googleapis.com/drive/v3/files';
 const MUAT_NAIK = 'https://www.googleapis.com/upload/drive/v3/files';
 const JENIS_FOLDER = 'application/vnd.google-apps.folder';
 
-let token = null;          // dalam memori sahaja, tidak disimpan
+let token = null;          // token Google sah sekitar sejam; disimpan pada peranti supaya kekal log masuk
 let emelPengguna = '';
 let sedia = false;         // hanya benar selepas data berjaya dimuatkan
 let belumSimpan = false;
@@ -19,6 +19,20 @@ let idUtama = null, idData = null, idResit = null;
 const fail = {};           // nama -> {id, version, asas}
 const folder = {};         // lokasi resit -> id
 let resitDirujuk = new Set();
+
+// ---------- Sesi log masuk ----------
+const KUNCI_SESI = 'duitku-sesi';
+const bacaSesi = () => { try { return JSON.parse(localStorage.getItem(KUNCI_SESI)); } catch { return null; } };
+function simpanSesi(jawapan) {
+  token = jawapan.access_token;
+  localStorage.setItem(KUNCI_SESI, JSON.stringify({emel: emelPengguna, token, tamat: Date.now() + (Number(jawapan.expires_in) || 3600) * 1000}));
+}
+// Token tamat: buang token, tetapi ingat akaun untuk sambung dengan satu ketikan
+function luputSesi() {
+  token = null;
+  const sesi = bacaSesi();
+  if (sesi) localStorage.setItem(KUNCI_SESI, JSON.stringify({emel: sesi.emel}));
+}
 
 // ---------- Drive API ----------
 async function api(url, pilihan = {}) {
@@ -183,7 +197,7 @@ function simpanSekarang() {
     } catch (e) {
       console.error(e.message);
       belumSimpan = true;
-      if (e.status === 401) token = null;
+      if (e.status === 401) luputSesi();
       paparStatus(e.status === 401 ? 'tamat' : 'gagal');
     }
   });
@@ -204,6 +218,7 @@ function pasangLogMasuk() {
     'Menyimpan': 'Saving', 'Cuba lagi': 'Retry', 'Sesi tamat': 'Session expired', 'Memuatkan data anda': 'Loading your data',
     'Gagal memuatkan data': 'Could not load your data', 'Semak internet dan pastikan Google Drive API sudah dihidupkan.': 'Check your internet and make sure the Google Drive API is enabled.',
     'Kebenaran Drive diperlukan untuk menyimpan rekod anda.': 'Drive permission is needed to save your records.',
+    'Teruskan sebagai': 'Continue as', 'Guna akaun lain': 'Use another account',
     'Perubahan belum disimpan. Log keluar juga?': 'Changes are not saved yet. Sign out anyway?', 'Buka resit': 'Open receipt',
   });
   let klien = null, selepasToken = null;
@@ -233,14 +248,20 @@ function pasangLogMasuk() {
       return dialog({icon: 'error', title: t('Akaun tidak dibenarkan'), text: t('Hanya akaun Gmail boleh digunakan.')});
     }
     if (!(jawapan.scope || '').includes(SKOP_DRIVE)) return gagalMasuk('Kebenaran Drive diperlukan untuk menyimpan rekod anda.');
-    token = jawapan.access_token;
     emelPengguna = profil.email;
+    simpanSesi(jawapan);
+    await bukaAplikasi();
+  }
+
+  async function bukaAplikasi() {
     dialog({title: t('Memuatkan data anda'), allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading()});
     try {
       await muatData();
     } catch (e) {
       console.error(e.message);
+      if (e.status === 401) luputSesi();
       token = null;
+      labelMasuk();
       return dialog({icon: 'error', title: t('Gagal memuatkan data'), text: t('Semak internet dan pastikan Google Drive API sudah dihidupkan.')});
     }
     Swal.close();
@@ -251,12 +272,24 @@ function pasangLogMasuk() {
     lukis();
   }
 
-  $('masuk').onclick = () => mintaToken(selesaiMasuk, {prompt: 'select_account'});
+  // Akaun yang diingati: sambung tanpa memilih akaun semula
+  function labelMasuk() {
+    const emel = bacaSesi()?.emel;
+    $('masuk').textContent = emel ? `${t('Teruskan sebagai')} ${emel}` : t('Log masuk dengan Google');
+    $('akaunLain').hidden = !emel;
+    $('akaunLain').textContent = t('Guna akaun lain');
+    $('bahasaMasuk').textContent = $('bahasa').textContent;
+  }
+  $('masuk').onclick = () => {
+    const emel = bacaSesi()?.emel;
+    mintaToken(selesaiMasuk, emel ? {prompt: '', login_hint: emel} : {prompt: 'select_account'});
+  };
+  $('akaunLain').onclick = () => mintaToken(selesaiMasuk, {prompt: 'select_account'});
   $('statusSimpan').onclick = () => {
     if (token) return simpanSekarang();
     mintaToken(j => {
       if (j.error) return;
-      token = j.access_token;
+      simpanSesi(j);
       simpanSekarang();
     }, {prompt: '', login_hint: emelPengguna});
   };
@@ -269,10 +302,17 @@ function pasangLogMasuk() {
       if (!pasti.isConfirmed) return;
       belumSimpan = false;
     }
+    localStorage.removeItem(KUNCI_SESI);
     location.reload();  // kosongkan semua data dalam memori
   };
-  $('bahasaMasuk').onclick = () => { $('bahasa').click(); $('bahasaMasuk').textContent = $('bahasa').textContent; };
-  $('bahasaMasuk').textContent = $('bahasa').textContent;
+  $('bahasaMasuk').onclick = () => { $('bahasa').click(); labelMasuk(); };
+  labelMasuk();
   addEventListener('beforeunload', e => { if (belumSimpan) e.preventDefault(); });
   localStorage.removeItem('duitku-masuk');  // tanda log masuk lama daripada lakaran
+  const sesi = bacaSesi();
+  if (sesi?.token && sesi.tamat - Date.now() > 60000) {
+    token = sesi.token;
+    emelPengguna = sesi.emel;
+    bukaAplikasi();
+  }
 }
