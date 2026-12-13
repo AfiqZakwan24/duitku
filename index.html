@@ -10,6 +10,7 @@
 <title>DuitKu – Lakaran</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root{--bg:#05070f;--panel:#0c1222;--line:#1e2a47;--text:#eaf1ff;--muted:#8b9ac0;--cyan:#37e6ff;--violet:#8b6cff;--green:#4dffb0}
   *{box-sizing:border-box;margin:0;padding:0}
@@ -336,7 +337,7 @@
     'Padam rekod?': 'Delete record?', 'Ya, padam': 'Yes, delete', 'Batal': 'Cancel', 'Rekod dipadam': 'Record deleted',
     'Belum lengkap': 'Incomplete', 'Masukkan amaun.': 'Enter an amount.', 'Masukkan kenyataan.': 'Enter a description.',
     'Bank sama': 'Same bank', 'Pilih bank penerima yang berbeza.': 'Choose a different receiving bank.',
-    'Belanja disimpan': 'Expense saved', 'Pengurusan kewangan peribadi': 'Personal finance manager', 'Log masuk dengan Google': 'Sign in with Google',
+    'Belanja disimpan': 'Expense saved', 'Gambar sedang diproses. Cuba sebentar lagi.': 'The image is still processing. Try again in a moment.', 'Pengurusan kewangan peribadi': 'Personal finance manager', 'Log masuk dengan Google': 'Sign in with Google',
     'Hanya akaun Gmail. Data anda disimpan dalam Google Drive anda sendiri.': 'Gmail accounts only. Your data is stored in your own Google Drive.',
     'Hidupkan Pengesahan 2 Langkah pada akaun Google anda untuk keselamatan.': 'Turn on 2-Step Verification on your Google account for security.',
     'Lakaran: rekod belum disimpan ke Google Drive.': 'Mockup: records are not yet saved to Google Drive.', 'Log masuk sebagai': 'Signed in as', 'Log keluar': 'Sign out', 'Log keluar?': 'Sign out?',
@@ -515,6 +516,7 @@
   function simpan(tutup) {
     const nama = $('kenyataan').value.trim(), tarikh = $('tarikh').value;
     const amaran = (tajuk, teks) => dialog({icon: 'info', title: t(tajuk), text: t(teks)});
+    if (memproses) return amaran('Belum lengkap', 'Gambar sedang diproses. Cuba sebentar lagi.');
     if (!sen) return amaran('Belum lengkap', 'Masukkan amaun.');
     if (!nama) return amaran('Belum lengkap', 'Masukkan kenyataan.');
     if (!tarikh || tarikh > HARI_INI) return amaran('Belum lengkap', 'Pilih tarikh sehingga hari ini.');
@@ -745,8 +747,9 @@
         $('bTarikh').max = HARI_INI;
         $('bTiada').onchange = () => { $('bResit').disabled = $('bTiada').checked; if ($('bTiada').checked) $('bResit').value = ''; };
       },
-      preConfirm: () => {
-        const sen = Math.round($('bAmaun').value * 100), tarikh = $('bTarikh').value, fail = $('bResit').files[0];
+      preConfirm: async () => {
+        const sen = Math.round($('bAmaun').value * 100), tarikh = $('bTarikh').value, asal = $('bResit').files[0];
+        const fail = asal && await mampat(asal);
         if (!(sen > 0)) return Swal.showValidationMessage(t('Masukkan amaun.'));
         if (!tarikh || tarikh > HARI_INI) return Swal.showValidationMessage(t('Pilih tarikh sehingga hari ini.'));
         const sah = fail && fail.size <= 5 * 1024 * 1024 && /^image\/|^application\/pdf$/.test(fail.type);
@@ -786,8 +789,29 @@
     if (edit?.resitId) $('bukaResit').href = `https://drive.google.com/file/d/${edit.resitId}/view`;
     $('teksResit').textContent = nama ? `📎 ${nama}` : t('📷 Ambil gambar atau pilih resit');
   }
-  function lampirkan(fail) {
-    if (!fail) return;
+  // Gambar besar dikecilkan (sisi terpanjang 1600px, JPEG) sebelum saiz disemak
+  async function mampat(fail) {
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(fail.type)) return fail;
+    try {
+      const gambar = await createImageBitmap(fail);  // orientasi kamera dikekalkan
+      const skala = Math.min(1, 1600 / Math.max(gambar.width, gambar.height));
+      if (skala === 1 && fail.size <= 500 * 1024) return fail;
+      const kanvas = Object.assign(document.createElement('canvas'), {width: Math.round(gambar.width * skala), height: Math.round(gambar.height * skala)});
+      const c = kanvas.getContext('2d');
+      c.fillStyle = '#fff';  // latar putih untuk PNG lutsinar
+      c.fillRect(0, 0, kanvas.width, kanvas.height);
+      c.drawImage(gambar, 0, 0, kanvas.width, kanvas.height);
+      const blob = await new Promise(siap => kanvas.toBlob(siap, 'image/jpeg', 0.8));
+      if (!blob || blob.size >= fail.size) return fail;
+      return new File([blob], fail.name.replace(/\.[^.]*$/, '') + '.jpg', {type: 'image/jpeg'});
+    } catch { return fail; }
+  }
+  let memproses = false;
+  async function lampirkan(asal) {
+    if (!asal) return;
+    memproses = true;
+    const fail = await mampat(asal);
+    memproses = false;
     if (!resitSah(fail)) return dialog({icon: 'info', title: t('Belum lengkap'), text: t('Resit mestilah gambar atau PDF, maksimum 5MB.')});
     lampiran = fail;
     segarResit();
