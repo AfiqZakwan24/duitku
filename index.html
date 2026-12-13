@@ -107,6 +107,9 @@
   .chips .baru{position:sticky;right:0;min-width:44px;padding:0;margin-left:auto;font-size:20px;border-style:dashed;border-color:var(--cyan);color:var(--cyan);background:#0c1222;box-shadow:-10px 0 12px #070a15}
   .status{font-size:12px}
   .buka-resit{display:block;margin-top:6px;text-align:center;font-size:13px;color:var(--cyan)}
+  .tetapan.mati .info{opacity:.45}
+  .tetapan button.suis{width:auto;padding:0 10px;font-size:12px;color:var(--muted)}
+  .tetapan button.suis[aria-pressed="true"]{color:var(--green);border-color:#4dffb066}
   .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
   .tajuk-senarai{margin:18px 4px 0}
   .day{display:flex;justify-content:space-between;margin:20px 4px 8px;font-size:12px;color:var(--muted)}
@@ -392,6 +395,9 @@
   let AWAL = {Tunai: 0, Maybank: 0, BSN: 0, TnG: 0};
   let KATEGORI = ['Makan', 'Minyak', 'Bil', 'Rumah', 'Peribadi'];
   let KESAN = {Belanja: 'tolak', Simpanan: 'tambah', Pindahan: 'pindah'};
+  let TIDAK_AKTIF = [];  // kategori yang disorok daripada borang, rekod lama kekal
+  // Kategori aktif, serta kategori sedia ada rekod yang sedang diedit
+  const kategoriPilihan = semasa => KATEGORI.filter(k => !TIDAK_AKTIF.includes(k) || k === semasa);
   const contoh = (tarikh, nama, kategori, bank, sen, jenis = 'Belanja', ke = null) => ({tarikh, nama, kategori, bank, sen, jenis, ke});
   let rekod = [];
   const keterangan = r => KESAN[r.jenis] === 'pindah' ? `${t(r.kategori)} · ${t(r.bank)} → ${t(r.ke)}`
@@ -496,7 +502,8 @@
     $('tarikh').max = HARI_INI;
     $('tarikh').value = r ? r.tarikh : bulan === BULAN_INI ? HARI_INI : hariAkhir(bulan);
     const bank = Object.keys(AWAL);
-    tekan('kategori', r ? r.kategori : KATEGORI[0]);
+    isiChips();
+    tekan('kategori', r ? r.kategori : kategoriPilihan()[0]);
     tekan('bank', r ? r.bank : bank[0]);
     tekan('jenis', r ? r.jenis : Object.keys(KESAN)[0]);
     tekan('ke', r && r.ke || bank[1] || bank[0]);
@@ -696,7 +703,7 @@
         + medan('Kekerapan', opsyen('kKekerapan', ['Bulanan', 'Tahunan', 'Lain-lain']))
         + medan('Selang bulan (untuk Lain-lain)', '<input class="field" id="kSelang" type="number" min="1" max="60">')
         + medan('Tarikh akhir pertama', '<input class="field" id="kMula" type="date">')
-        + medan('Kategori', opsyen('kKategori', nilaiChips('kategori')))
+        + medan('Kategori', opsyen('kKategori', kategoriPilihan(x?.kategori)))
         + medan('Bank', opsyen('kBank', nilaiChips('bank')))
         + medan('Jenis', opsyen('kJenis', Object.keys(KESAN).filter(j => KESAN[j] !== 'pindah'))),
       didOpen: () => {
@@ -706,7 +713,7 @@
         $('kKekerapan').value = !x || x.selang === 1 ? 'Bulanan' : x.selang === 12 ? 'Tahunan' : 'Lain-lain';
         $('kSelang').value = x && ![1, 12].includes(x.selang) ? x.selang : 3;
         $('kMula').value = x?.mula || HARI_INI;
-        $('kKategori').value = x?.kategori || KATEGORI[0];
+        $('kKategori').value = x?.kategori || kategoriPilihan()[0];
         $('kBank').value = x?.bank || Object.keys(AWAL)[0];
         if (x) $('kJenis').value = x.jenis;
       },
@@ -1078,6 +1085,7 @@
     'Nama': 'Name', 'Kesan pada bank': 'Effect on bank', 'Tolak daripada bank': 'Deducts from bank', 'Tambah kepada bank': 'Adds to bank', 'Pindah antara bank': 'Moves between banks',
     'Masukkan nama yang belum digunakan.': 'Enter a name that is not already used.', 'Tidak boleh dipadam': 'Cannot be deleted',
     'Masih digunakan oleh rekod atau komitmen.': 'Still used by records or commitments.', 'Sekurang-kurangnya satu diperlukan.': 'At least one is required.',
+    'Aktif': 'Active', 'Tidak aktif': 'Inactive', 'Sekurang-kurangnya satu kategori mesti aktif.': 'At least one category must stay active.',
     'Padam?': 'Delete?', 'Disimpan': 'Saved', 'Dipadam': 'Deleted',
   });
   const NAMA_KESAN = {tolak: 'Tolak daripada bank', tambah: 'Tambah kepada bank', pindah: 'Pindah antara bank'};
@@ -1088,7 +1096,7 @@
 
   // Pilihan dalam borang belanja dibina semula daripada senarai semasa
   function isiChips() {
-    for (const [id, senarai] of [['kategori', KATEGORI], ['bank', Object.keys(AWAL)], ['ke', Object.keys(AWAL)], ['jenis', Object.keys(KESAN)]]) {
+    for (const [id, senarai] of [['kategori', kategoriPilihan(edit?.kategori)], ['bank', Object.keys(AWAL)], ['ke', Object.keys(AWAL)], ['jenis', Object.keys(KESAN)]]) {
       const dipilih = $(id).querySelector('[aria-pressed="true"]')?.dataset.v;
       $(id).replaceChildren(...senarai.map(nama => {
         const b = el('button', '', t(nama));
@@ -1108,7 +1116,10 @@
     const medanRekod = jenisSenarai === 'bank' ? ['bank', 'ke'] : [jenisSenarai];
     for (const x of [...rekod, ...komitmen]) for (const m of medanRekod) if (x[m] === lama) x[m] = baru;
     const susunSemula = objek => Object.fromEntries(Object.entries(objek).map(([k, v]) => [k === lama ? baru : k, v]));
-    if (jenisSenarai === 'kategori') KATEGORI = KATEGORI.map(k => k === lama ? baru : k);
+    if (jenisSenarai === 'kategori') {
+      KATEGORI = KATEGORI.map(k => k === lama ? baru : k);
+      TIDAK_AKTIF = TIDAK_AKTIF.map(k => k === lama ? baru : k);
+    }
     else if (jenisSenarai === 'bank') AWAL = susunSemula(AWAL);
     else KESAN = susunSemula(KESAN);
   }
@@ -1148,10 +1159,21 @@
     if (sebab) return dialog({icon: 'info', title: t('Tidak boleh dipadam'), text: t(sebab)});
     const jawab = await dialog({icon: 'warning', title: t('Padam?'), text: t(nama), showCancelButton: true, confirmButtonText: t('Ya, padam'), cancelButtonText: t('Batal')});
     if (!jawab.isConfirmed) return;
-    if (jenisSenarai === 'kategori') KATEGORI = KATEGORI.filter(k => k !== nama);
+    if (jenisSenarai === 'kategori') {
+      if (kategoriPilihan().length < 2 && !TIDAK_AKTIF.includes(nama)) return dialog({icon: 'info', title: t('Tidak boleh dipadam'), text: t('Sekurang-kurangnya satu kategori mesti aktif.')});
+      KATEGORI = KATEGORI.filter(k => k !== nama);
+      TIDAK_AKTIF = TIDAK_AKTIF.filter(k => k !== nama);
+    }
     else delete (jenisSenarai === 'bank' ? AWAL : KESAN)[nama];
     lukis();
     toast(t('Dipadam'));
+  }
+
+  function tukarAktif(nama) {
+    if (TIDAK_AKTIF.includes(nama)) TIDAK_AKTIF = TIDAK_AKTIF.filter(k => k !== nama);
+    else if (kategoriPilihan().length < 2) return dialog({icon: 'info', title: t('Sekurang-kurangnya satu kategori mesti aktif.')});
+    else TIDAK_AKTIF.push(nama);
+    lukis();
   }
 
   function lukisTetapan() {
@@ -1166,6 +1188,14 @@
         ubah.onclick = () => borangTetapan(jenisSenarai, nama);
         buang.onclick = () => padamTetapan(jenisSenarai, nama);
         baris.append(info, ubah, buang);
+        if (jenisSenarai === 'kategori') {
+          const aktif = !TIDAK_AKTIF.includes(nama), suis = el('button', 'suis', t(aktif ? 'Aktif' : 'Tidak aktif'));
+          suis.setAttribute('aria-pressed', aktif);
+          suis.setAttribute('aria-label', `${t(nama)}: ${t(aktif ? 'Aktif' : 'Tidak aktif')}`);
+          suis.onclick = () => tukarAktif(nama);
+          baris.insertBefore(suis, ubah);
+          baris.classList.toggle('mati', !aktif);
+        }
         return baris;
       }));
     }
