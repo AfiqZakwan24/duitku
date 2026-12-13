@@ -1,0 +1,278 @@
+// Log masuk Google dan simpanan dalam Google Drive pengguna.
+// Skop drive.file: aplikasi hanya boleh capai fail yang ia sendiri cipta.
+// Berkongsi pemboleh ubah global (rekod, komitmen, KATEGORI, KESAN, AWAL) dengan index.html.
+
+// Client ID bukan rahsia. Client Secret tidak digunakan dan tidak boleh diletakkan di sini.
+const CLIENT_ID = '446443330459-4e61oc40f4ehke4r1qp27lmrt6udauj0.apps.googleusercontent.com';
+const SKOP_DRIVE = 'https://www.googleapis.com/auth/drive.file';
+const API = 'https://www.googleapis.com/drive/v3/files';
+const MUAT_NAIK = 'https://www.googleapis.com/upload/drive/v3/files';
+const JENIS_FOLDER = 'application/vnd.google-apps.folder';
+
+let token = null;          // dalam memori sahaja, tidak disimpan
+let emelPengguna = '';
+let sedia = false;         // hanya benar selepas data berjaya dimuatkan
+let belumSimpan = false;
+let pemasa = null;
+let rantaian = Promise.resolve();
+let idUtama = null, idData = null, idResit = null;
+const fail = {};           // nama -> {id, version, asas}
+const folder = {};         // lokasi resit -> id
+let resitDirujuk = new Set();
+
+// ---------- Drive API ----------
+async function api(url, pilihan = {}) {
+  const res = await fetch(url, {...pilihan, headers: {Authorization: 'Bearer ' + token, ...pilihan.headers}});
+  if (!res.ok) throw Object.assign(new Error('Drive ' + res.status), {status: res.status});
+  return res;
+}
+const apiJson = async (url, pilihan) => (await api(url, pilihan)).json();
+const badanJson = objek => ({headers: {'Content-Type': 'application/json'}, body: JSON.stringify(objek)});
+const petik = teks => teks.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+async function senaraiFail(q) {
+  const semua = [];
+  let halamanSeterusnya = '';
+  do {
+    const jawapan = await apiJson(`${API}?${new URLSearchParams({q: q + ' and trashed=false', fields: 'nextPageToken,files(id,name,version)', pageSize: 1000, pageToken: halamanSeterusnya})}`);
+    semua.push(...jawapan.files);
+    halamanSeterusnya = jawapan.nextPageToken || '';
+  } while (halamanSeterusnya);
+  return semua;
+}
+async function cariAtauCiptaFolder(nama, induk) {
+  const ada = await senaraiFail(`name='${petik(nama)}' and '${induk}' in parents and mimeType='${JENIS_FOLDER}'`);
+  if (ada.length) return ada[0].id;
+  return (await apiJson(API, {method: 'POST', ...badanJson({name: nama, mimeType: JENIS_FOLDER, parents: [induk]})})).id;
+}
+function ciptaFail(nama, induk, isi) {
+  const sempadan = 'duitku' + crypto.randomUUID();
+  const badan = new Blob([
+    `--${sempadan}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name: nama, parents: [induk]})}\r\n`,
+    `--${sempadan}\r\nContent-Type: ${isi.type || 'application/octet-stream'}\r\n\r\n`, isi, `\r\n--${sempadan}--`,
+  ]);
+  return apiJson(`${MUAT_NAIK}?uploadType=multipart&fields=id,version`, {method: 'POST', headers: {'Content-Type': `multipart/related; boundary=${sempadan}`}, body: badan});
+}
+const muatTurunResit = async id => (await api(`${API}/${id}?alt=media`)).blob();
+
+// ---------- Bentuk data ----------
+const tanpaFail = ({fail: _, ...r}) => r;
+const namaData = b => b + '.json';
+const isiTetapan = () => JSON.stringify({kategori: KATEGORI, kesan: KESAN, awal: AWAL, komitmen});
+const isiBulan = b => JSON.stringify({rekod: rekod.filter(r => r.tarikh.startsWith(b)).map(tanpaFail)});
+function pasangTetapan(d) {
+  KATEGORI = d.kategori;
+  KESAN = d.kesan;
+  AWAL = d.awal;
+  komitmen = d.komitmen;
+}
+
+// Gabungan bila peranti lain sudah mengubah fail yang sama: perubahan di sini diutamakan
+function gabungRekod(asas, sini, sana) {
+  const lama = new Map(asas.map(r => [r.id, JSON.stringify(r)]));
+  const tempatan = new Map(sini.map(r => [r.id, r]));
+  const hasil = new Map(sana.map(r => [r.id, r]));
+  for (const id of lama.keys()) if (!tempatan.has(id)) hasil.delete(id);
+  for (const [id, r] of tempatan) if (lama.get(id) !== JSON.stringify(r)) hasil.set(id, r);
+  return [...hasil.values()];
+}
+function gabungTetapan(asas, sini, sana) {
+  return Object.fromEntries(Object.keys(sini).map(k => [k, JSON.stringify(sini[k]) !== JSON.stringify(asas[k]) ? sini[k] : sana[k]]));
+}
+
+// ---------- Muat ----------
+async function muatData() {
+  idUtama = await cariAtauCiptaFolder('DuitKu', 'root');
+  idData = await cariAtauCiptaFolder('data', idUtama);
+  idResit = await cariAtauCiptaFolder('resit', idUtama);
+  const [tetapan] = await senaraiFail(`name='tetapan.json' and '${idUtama}' in parents`);
+  if (tetapan) {
+    const d = await apiJson(`${API}/${tetapan.id}?alt=media`);
+    pasangTetapan(d);
+    fail['tetapan.json'] = {id: tetapan.id, version: tetapan.version, asas: isiTetapan()};
+  }
+  const semua = [];
+  for (const f of await senaraiFail(`'${idData}' in parents`)) {
+    if (!/^\d{4}-\d{2}\.json$/.test(f.name)) continue;
+    const d = await apiJson(`${API}/${f.id}?alt=media`);
+    semua.push(...d.rekod);
+    fail[f.name] = {id: f.id, version: f.version, asas: JSON.stringify(d)};
+  }
+  rekod = semua;
+  resitDirujuk = new Set(rekod.map(r => r.resitId).filter(Boolean));
+}
+
+// ---------- Simpan ----------
+async function folderResit(lokasi) {
+  if (folder[lokasi]) return folder[lokasi];
+  const [b, kategori] = lokasi.split('/');
+  folder[b] ||= await cariAtauCiptaFolder(b, idResit);
+  return folder[lokasi] = await cariAtauCiptaFolder(kategori, folder[b]);
+}
+
+async function selaraskanResit() {
+  for (const r of rekod) {
+    const lokasi = `${r.tarikh.slice(0, 7)}/${r.kategori}`;
+    if (r.fail && !r.resitId) {
+      const induk = await folderResit(lokasi);
+      const hujung = r.resit.includes('.') ? r.resit.split('.').pop() : 'jpg';
+      const {id} = await ciptaFail(`${r.tarikh}_${(r.sen / 100).toFixed(2)}_${r.id.slice(0, 4)}.${hujung}`, induk, r.fail);
+      Object.assign(r, {resitId: id, resitInduk: induk, resitLokasi: lokasi});
+    } else if (r.resitId && r.resitLokasi !== lokasi) {
+      const induk = await folderResit(lokasi);
+      await api(`${API}/${r.resitId}?${new URLSearchParams({addParents: induk, removeParents: r.resitInduk})}`, {method: 'PATCH', ...badanJson({})});
+      Object.assign(r, {resitInduk: induk, resitLokasi: lokasi});
+    }
+  }
+}
+
+async function tulis(nama, induk, isiSemasa, gabung) {
+  const maklumat = fail[nama];
+  let isi = isiSemasa();
+  if (maklumat?.asas === isi) return;
+  if (!maklumat) {
+    if (nama !== 'tetapan.json' && isi === '{"rekod":[]}') return;
+    const {id, version} = await ciptaFail(nama, induk, new Blob([isi], {type: 'application/json'}));
+    fail[nama] = {id, version, asas: isi};
+    return;
+  }
+  const jauh = await apiJson(`${API}/${maklumat.id}?fields=version`);
+  if (jauh.version !== maklumat.version) {
+    gabung(JSON.parse(maklumat.asas), await apiJson(`${API}/${maklumat.id}?alt=media`));
+    isi = isiSemasa();
+    lukis();
+  }
+  const {version} = await apiJson(`${MUAT_NAIK}/${maklumat.id}?uploadType=media&fields=version`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: isi});
+  Object.assign(maklumat, {version, asas: isi});
+}
+
+async function selaraskan() {
+  for (const r of rekod) r.id ||= crypto.randomUUID();
+  await selaraskanResit();
+  await tulis('tetapan.json', idUtama, isiTetapan, (asas, sana) => pasangTetapan(gabungTetapan(asas, JSON.parse(isiTetapan()), sana)));
+  const bulanSemua = new Set([...rekod.map(r => r.tarikh.slice(0, 7)), ...Object.keys(fail).filter(n => n !== 'tetapan.json').map(n => n.slice(0, 7))]);
+  for (const b of bulanSemua) {
+    await tulis(namaData(b), idData, () => isiBulan(b), (asas, sana) => {
+      const sini = JSON.parse(isiBulan(b)).rekod;
+      const asal = new Map(rekod.map(r => [r.id, r]));
+      const hasil = gabungRekod(asas.rekod, sini, sana.rekod).map(r => ({...r, fail: asal.get(r.id)?.fail}));
+      rekod = rekod.filter(r => !r.tarikh.startsWith(b)).concat(hasil);
+    });
+  }
+  // Resit yang tidak lagi dirujuk dihantar ke Trash, hanya selepas data berjaya disimpan
+  const kini = new Set(rekod.map(r => r.resitId).filter(Boolean));
+  for (const id of resitDirujuk) if (!kini.has(id)) await api(`${API}/${id}`, {method: 'PATCH', ...badanJson({trashed: true})}).catch(e => { if (e.status !== 404) throw e; });
+  resitDirujuk = kini;
+}
+
+function paparStatus(keadaan) {
+  const teks = {simpan: '⏳ ' + t('Menyimpan'), siap: '✓ ' + t('Disimpan'), gagal: '⚠ ' + t('Cuba lagi'), tamat: '⚠ ' + t('Sesi tamat')};
+  $('statusSimpan').textContent = sedia ? teks[keadaan] : '';
+  $('statusSimpan').dataset.keadaan = keadaan;
+}
+
+function simpanSekarang() {
+  clearTimeout(pemasa);
+  rantaian = rantaian.then(async () => {
+    if (!sedia || !token) return;
+    belumSimpan = false;
+    paparStatus('simpan');
+    try {
+      await selaraskan();
+      paparStatus(belumSimpan ? 'simpan' : 'siap');
+    } catch (e) {
+      console.error(e.message);
+      belumSimpan = true;
+      if (e.status === 401) token = null;
+      paparStatus(e.status === 401 ? 'tamat' : 'gagal');
+    }
+  });
+  return rantaian;
+}
+// Dipanggil setiap kali paparan dilukis semula; hanya fail yang berubah dimuat naik
+function jadualSimpan() {
+  if (!sedia) return;
+  belumSimpan = true;
+  clearTimeout(pemasa);
+  if (token) pemasa = setTimeout(simpanSekarang, 600);
+  else paparStatus('tamat');
+}
+
+// ---------- Log masuk ----------
+function pasangLogMasuk() {
+  Object.assign(EN, {
+    'Menyimpan': 'Saving', 'Cuba lagi': 'Retry', 'Sesi tamat': 'Session expired', 'Memuatkan data anda': 'Loading your data',
+    'Gagal memuatkan data': 'Could not load your data', 'Semak internet dan pastikan Google Drive API sudah dihidupkan.': 'Check your internet and make sure the Google Drive API is enabled.',
+    'Kebenaran Drive diperlukan untuk menyimpan rekod anda.': 'Drive permission is needed to save your records.',
+    'Perubahan belum disimpan. Log keluar juga?': 'Changes are not saved yet. Sign out anyway?', 'Buka resit': 'Open receipt',
+  });
+  let klien = null, selepasToken = null;
+  const gagalMasuk = teks => dialog({icon: 'error', title: t('Log masuk gagal'), text: t(teks)});
+
+  function mintaToken(seterusnya, pilihan) {
+    if (!window.google?.accounts?.oauth2) return gagalMasuk('Perkhidmatan Google belum dimuatkan. Semak internet dan muat semula halaman.');
+    selepasToken = seterusnya;
+    klien ||= google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID, scope: 'openid email ' + SKOP_DRIVE,
+      callback: j => selepasToken(j),
+      error_callback: ralat => { if (ralat.type !== 'popup_closed') gagalMasuk('Benarkan tetingkap pop-up, kemudian cuba lagi.'); },
+    });
+    klien.requestAccessToken(pilihan);
+  }
+
+  async function selesaiMasuk(jawapan) {
+    if (jawapan.error) return gagalMasuk('Sila cuba sekali lagi.');
+    let profil;
+    try {
+      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {headers: {Authorization: 'Bearer ' + jawapan.access_token}});
+      if (!res.ok) throw new Error(res.status);
+      profil = await res.json();
+    } catch { return gagalMasuk('Sila cuba sekali lagi.'); }
+    if (profil.email_verified !== true || !/@gmail\.com$/i.test(profil.email || '')) {
+      google.accounts.oauth2.revoke(jawapan.access_token);
+      return dialog({icon: 'error', title: t('Akaun tidak dibenarkan'), text: t('Hanya akaun Gmail boleh digunakan.')});
+    }
+    if (!(jawapan.scope || '').includes(SKOP_DRIVE)) return gagalMasuk('Kebenaran Drive diperlukan untuk menyimpan rekod anda.');
+    token = jawapan.access_token;
+    emelPengguna = profil.email;
+    dialog({title: t('Memuatkan data anda'), allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading()});
+    try {
+      await muatData();
+    } catch (e) {
+      console.error(e.message);
+      token = null;
+      return dialog({icon: 'error', title: t('Gagal memuatkan data'), text: t('Semak internet dan pastikan Google Drive API sudah dihidupkan.')});
+    }
+    Swal.close();
+    sedia = true;
+    document.body.classList.remove('keluar');
+    $('emelAkaun').textContent = emelPengguna;
+    halaman('Utama');
+    lukis();
+  }
+
+  $('masuk').onclick = () => mintaToken(selesaiMasuk, {prompt: 'select_account'});
+  $('statusSimpan').onclick = () => {
+    if (token) return simpanSekarang();
+    mintaToken(j => {
+      if (j.error) return;
+      token = j.access_token;
+      simpanSekarang();
+    }, {prompt: '', login_hint: emelPengguna});
+  };
+  $('keluarAkaun').onclick = async () => {
+    const jawab = await dialog({icon: 'question', title: t('Log keluar?'), showCancelButton: true, confirmButtonText: t('Log keluar'), cancelButtonText: t('Batal')});
+    if (!jawab.isConfirmed) return;
+    await simpanSekarang();
+    if (belumSimpan) {
+      const pasti = await dialog({icon: 'warning', title: t('Perubahan belum disimpan. Log keluar juga?'), showCancelButton: true, confirmButtonText: t('Log keluar'), cancelButtonText: t('Batal')});
+      if (!pasti.isConfirmed) return;
+      belumSimpan = false;
+    }
+    location.reload();  // kosongkan semua data dalam memori
+  };
+  $('bahasaMasuk').onclick = () => { $('bahasa').click(); $('bahasaMasuk').textContent = $('bahasa').textContent; };
+  $('bahasaMasuk').textContent = $('bahasa').textContent;
+  addEventListener('beforeunload', e => { if (belumSimpan) e.preventDefault(); });
+  localStorage.removeItem('duitku-masuk');  // tanda log masuk lama daripada lakaran
+}

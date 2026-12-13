@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>DuitKu – Lakaran</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root{--bg:#05070f;--panel:#0c1222;--line:#1e2a47;--text:#eaf1ff;--muted:#8b9ac0;--cyan:#37e6ff;--violet:#8b6cff;--green:#4dffb0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  .screen{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;
+    background:radial-gradient(circle at 80% 0,#1b1650 0,transparent 45%),radial-gradient(circle at 0 30%,#062f45 0,transparent 40%),#070a15}
+  #tambah{display:none}
+  body.adding #utama{display:none}
+  body.adding #tambah{display:flex}
+  .scroll{flex:1;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 16px}
+  .num{font-variant-numeric:tabular-nums}
+  .top{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:14px;color:var(--muted)}
+  .brand{color:var(--text);font-weight:700;letter-spacing:2px}
+  .brand span{color:var(--cyan)}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer;touch-action:manipulation;background:var(--panel);border:1px solid var(--line)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--cyan)}
+  .ghost{background:none;border:0;min-width:44px;min-height:44px;color:var(--muted)}
+  .card{margin-top:10px;padding:18px;border-radius:22px;border:1px solid #37e6ff40;background:linear-gradient(140deg,#37e6ff17,#8b6cff1f)}
+  .label{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+  .baki{font-size:clamp(30px,11vw,40px);font-weight:700;margin:4px 0 14px;text-shadow:0 0 18px #37e6ff66}
+  .kat{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 24px}
+  .kat div{display:flex;justify-content:space-between;font-size:14px}
+  .kat i{display:block;height:4px;margin-top:4px;border-radius:4px;background:#ffffff14;overflow:hidden}
+  .kat i b{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--violet))}
+  .bank-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+  .bank-grid section{padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .bank-grid small{display:block;color:var(--muted);font-size:12px}
+  html{color-scheme:dark}
+  [hidden]{display:none !important}
+  input{color-scheme:dark}
+  .bulan{display:flex;justify-content:center;align-items:center;gap:4px;position:relative}
+  .bulan .ghost{color:var(--text);font-size:15px}
+  #sebelum,#selepas{font-size:24px}
+  .bulan button:disabled{opacity:.25;cursor:default}
+  #namaBulan{min-width:170px}
+  #pilihBulan{position:absolute;left:50%;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+  .amaran{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding:8px 12px;border:1px solid #ffc94d66;border-radius:12px;background:#ffc94d14;font-size:13px}
+  .amaran button{flex:none;min-height:40px;padding:0 12px;border-radius:10px;font-size:12px}
+  .ghost.buang{color:#ff7a8a;font-size:13px}
+  .kosong{padding:24px 0;text-align:center;color:var(--muted);font-size:14px}
+  .ke-atas{position:sticky;bottom:-74px;display:block;width:48px;height:48px;border-radius:50%;font-size:22px;color:var(--cyan);border-color:#37e6ff66;background:#0c1222ee}
+  .peringatan{width:100%;min-height:44px;margin-top:8px;border-radius:12px;border-color:#ffc94d66;background:#ffc94d14;font-size:13px}
+  .tambah-kom{width:100%;min-height:46px;margin:12px 0;border-radius:14px;border:1px dashed var(--cyan);color:var(--cyan);font-weight:600}
+  .kom{margin-bottom:10px;padding:12px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+  .kom .butiran{display:flex;width:100%;gap:12px;align-items:center;text-align:left;background:none;border:0;min-height:40px}
+  .kom .info{flex:1;min-width:0}
+  .kom .info b,.kom .info small{display:block}
+  .kom .info small{color:var(--muted);font-size:12px}
+  .kom .butiran .num{font-weight:600;white-space:nowrap}
+  .kom .bawah{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+  .kom .status{font-size:12px;padding:3px 10px;border-radius:20px;background:#ffc94d22;color:#ffc94d}
+  .kom.selesai .status{background:#4dffb022;color:var(--green)}
+  .kom.lewat{border-color:#ff7a8a66}
+  .kom.lewat .status{background:#ff7a8a22;color:#ff7a8a}
+  .catatan{margin-top:8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+  .kom .butang{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+  .semak{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;text-align:left}
+  .semak input{width:20px;height:20px}
+  .kom .tindakan{min-height:40px;padding:0 16px;border-radius:12px;font-size:13px;border-color:#37e6ff66}
+  .medan{display:block;text-align:left;margin-bottom:10px;font-size:12px;color:var(--muted)}
+  .medan .field{margin-top:4px;color:var(--text)}
+  label.resit{position:relative;display:flex;align-items:center;justify-content:center;padding:6px 12px;cursor:pointer;overflow-wrap:anywhere}
+  .resit input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .resit:focus-within{outline:2px solid var(--cyan)}
+  .eksport{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .eksport button{flex:1 1 140px;min-height:46px;border-radius:14px;font-size:13px;font-weight:600;border-color:var(--cyan)}
+  .eksport button:disabled{opacity:.35;cursor:default}
+  .tajuk-lap{margin:18px 4px 6px}
+  .palang{padding:6px 12px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+  .palang>*{display:block;width:100%;min-height:40px;padding:6px 0;text-align:left;background:none;border:0;font-size:14px}
+  .palang span{display:flex;justify-content:space-between;gap:12px}
+  .palang i{display:block;height:6px;margin-top:6px}
+  .palang i b{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--cyan)}
+  .palang [aria-current]{font-weight:700}
+  .statistik b{display:block;font-size:17px;overflow-wrap:anywhere}
+  .statistik small{overflow-wrap:anywhere}
+  .palang #harianTeks{min-height:0;padding:6px 0;font-size:13px}
+  .palang .harian{display:flex;align-items:stretch;gap:2px;height:110px;padding:0;border-bottom:1px solid var(--line)}
+  .harian button{flex:1;display:flex;align-items:flex-end;min-width:0;padding:0;border:0;background:none}
+  .harian i{display:block;width:100%;margin:0;border-radius:4px 4px 0 0;background:var(--cyan)}
+  .harian button:hover i,.harian button:focus-visible i{background:var(--violet)}
+  .palang .paksi{display:flex;justify-content:space-between;min-height:0;font-size:11px;color:var(--muted)}
+  .tetapan{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .tetapan .info{flex:1;min-width:0;overflow-wrap:anywhere}
+  .tetapan b,.tetapan small{display:block}
+  .tetapan small{color:var(--muted);font-size:12px}
+  .tetapan button{flex:none;width:44px;height:44px;border-radius:12px}
+  .lipat{margin-top:10px}
+  .lipat summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 4px;cursor:pointer;list-style:none}
+  .lipat summary::-webkit-details-marker{display:none}
+  .lipat summary::after{content:"+";font-size:22px;color:var(--cyan)}
+  .lipat[open] summary::after{content:"−"}
+  .chips .baru{position:sticky;right:0;min-width:44px;padding:0;margin-left:auto;font-size:20px;border-style:dashed;border-color:var(--cyan);color:var(--cyan);background:#0c1222;box-shadow:-10px 0 12px #070a15}
+  .status{font-size:12px}
+  .buka-resit{display:block;margin-top:6px;text-align:center;font-size:13px;color:var(--cyan)}
+  .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
+  .tajuk-senarai{margin:18px 4px 0}
+  .day{display:flex;justify-content:space-between;margin:20px 4px 8px;font-size:12px;color:var(--muted)}
+  .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;border-radius:16px;margin-bottom:8px}
+  .dot{flex:none;width:8px;height:32px;border-radius:8px;background:linear-gradient(var(--cyan),var(--violet))}
+  .row .info{min-width:0}
+  .row b,.row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row b{font-size:14px;font-weight:600}
+  .row small{color:var(--muted);font-size:12px}
+  .row .num{margin-left:auto;font-weight:600}
+  .nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;background:#0a0f1df2;border-top:1px solid var(--line);
+    padding:4px 4px calc(6px + env(safe-area-inset-bottom))}
+  .nav button{background:none;border:0;min-height:48px;font-size:11px;color:var(--muted)}
+  .nav .on{color:var(--cyan)}
+  /* Telefon: butang terapung di bahagian utama, di atas menu */
+  .tambah-btn{position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom));width:60px;height:60px;border:0;border-radius:50%;
+    font-size:30px;color:#05070f;background:linear-gradient(135deg,var(--cyan),var(--violet));box-shadow:0 0 24px #37e6ff80}
+  .tambah-btn span{display:none}
+  #utama .scroll{padding-bottom:90px}
+  .amount{text-align:center;margin:2px 0 6px}
+  .amount .num{font-size:42px;font-weight:700;color:var(--cyan)}
+  .field{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:16px}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+  .chips button{flex:none;min-height:40px;padding:0 16px;border-radius:22px;font-size:14px;color:var(--muted)}
+  .chips button[aria-pressed="true"]{color:var(--text);border-color:var(--cyan);background:#37e6ff21}
+  .resit{display:block;width:100%;min-height:44px;border:1px dashed #37e6ff66;border-radius:12px;font-size:13px;color:var(--muted)}
+  .bottom{flex:none;padding:8px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .pad button{min-height:44px;border-radius:12px;font-size:19px}
+  .save{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:8px}
+  .save button{min-height:48px;border-radius:14px;font-size:13px;font-weight:600}
+  .save [hidden] + .primary{grid-column:1/-1}
+  .save .primary{border:0;color:#05070f;background:linear-gradient(135deg,var(--cyan),var(--violet))}
+  .swal2-popup{border:1px solid #37e6ff55;border-radius:20px !important}
+  /* Laptop: menu di kiri, senarai di tengah, borang tambah belanja di kanan */
+  @media (min-width:700px) and (min-height:500px){
+    body{display:grid;grid-template-columns:minmax(0,1fr)}
+    body.adding{grid-template-columns:minmax(0,1fr) clamp(300px,32vw,370px)}
+    #utama,body.adding #utama,body.adding #tambah{display:flex}
+    #utama{flex-direction:row}
+    #utama .scroll{padding:20px 16px;min-width:0}
+    .nav{order:-1;width:clamp(110px,14vw,190px);display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:20px 10px;border-top:0;border-right:1px solid var(--line)}
+    .nav button{text-align:left;padding:0 14px;border-radius:12px;font-size:14px}
+    .nav .on{background:#37e6ff1c}
+    .tambah-btn{position:static;display:block;width:auto;height:46px;margin:14px 0 0 auto;padding:0 22px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:none}
+    .tambah-btn span{display:inline}
+    #tambah .bottom .pad{display:none}
+    .baki{font-size:34px}
+    .row .info{flex:1}
+    .row:hover{border-color:#37e6ff66}
+    #tambah{border-left:1px solid var(--line)}
+    #tambah .top{justify-content:space-between}
+    .chips{flex-wrap:wrap}
+    .amount{cursor:text;border:1px solid var(--line);border-radius:14px;margin:8px 0;padding:4px}
+    .ke-atas{bottom:0;margin-left:auto}
+    #senarai{padding-bottom:56px}
+    .amount:focus-visible{outline:2px solid var(--cyan)}
+  }
+  @media (min-width:1100px) and (min-height:500px){
+    #utama .scroll{padding:20px 28px}
+    .row .info{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}
+  }
+  .log-masuk{display:none;min-height:100vh;min-height:100dvh;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
+    padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+    background:radial-gradient(circle at 80% 0,#1b1650 0,transparent 45%),radial-gradient(circle at 0 30%,#062f45 0,transparent 40%),#070a15}
+  .log-masuk h1{font-size:34px}
+  .log-masuk small{max-width:300px;color:var(--muted);font-size:13px}
+  .log-masuk .nota{color:#ffc94d}
+  .log-masuk #bahasaMasuk{position:absolute;top:calc(12px + env(safe-area-inset-top));right:16px}
+  .google{width:100%;max-width:300px;min-height:52px;margin-top:14px;border:0;border-radius:14px;background:#fff;color:#1f1f1f;font-weight:600}
+  .akaun{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding:12px 12px 12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .akaun div{min-width:0;overflow-wrap:anywhere}
+  .akaun small{display:block;color:var(--muted);font-size:12px}
+  .akaun button{flex:none;min-height:44px;padding:0 14px;border-radius:12px;font-size:13px;color:#ff7a8a}
+  body.keluar{display:block;padding:0}
+  body.keluar #utama,body.keluar #tambah{display:none}
+  body.keluar .log-masuk{display:flex}
+</style>
+</head>
+<body class="keluar">
+
+<main class="log-masuk" id="logMasuk">
+  <button class="ghost" id="bahasaMasuk"></button>
+  <img src="icon.svg" alt="" width="96" height="96">
+  <h1 class="brand">DUIT<span>KU</span></h1>
+  <p>Pengurusan kewangan peribadi</p>
+  <button class="google" id="masuk">Log masuk dengan Google</button>
+  <small>Hanya akaun Gmail. Data anda disimpan dalam Google Drive anda sendiri.</small>
+  <small>Hidupkan Pengesahan 2 Langkah pada akaun Google anda untuk keselamatan.</small>
+  </main>
+
+<section class="screen" id="utama">
+  <div class="scroll">
+    <div class="top"><div class="brand">DUIT<span>KU</span></div><div><button class="ghost status" id="statusSimpan"></button><button class="ghost" id="bahasa"></button><button class="ghost" id="navTetapan" aria-label="Penyelenggaraan">⚙</button></div></div>
+    <div class="bulan">
+      <button class="ghost" id="sebelum">‹</button>
+      <button class="ghost" id="namaBulan"></button>
+      <input type="month" id="pilihBulan" tabindex="-1">
+      <button class="ghost" id="selepas">›</button>
+    </div>
+    <div class="amaran" id="amaranBulan" hidden><span></span><button id="bulanIni">Kembali ke bulan ini</button></div>
+    <div id="halamanUtama">
+    <button class="peringatan" id="peringatan" hidden></button>
+    <div class="card">
+      <div class="label">Perbelanjaan bulan ini</div>
+      <div class="baki num" id="belanja"></div>
+      <div class="kat" id="ikutKategori"></div>
+      <button class="ghost sorok" id="sorok"></button>
+    </div>
+    <button class="tambah-btn" id="buka" aria-label="Tambah belanja">+<span> Tambah belanja</span></button>
+    <div id="senarai"></div>
+    </div>
+    <div id="halamanLaporan" hidden>
+      <button class="ghost sorok" id="sorokLaporan"></button>
+      <div class="eksport"><button id="eksportBulan"></button><button id="eksportTahun"></button></div>
+      <div class="label tajuk-lap">Statistik</div>
+      <div class="bank-grid statistik" id="statistik"></div>
+      <div class="label tajuk-lap">Belanja harian</div>
+      <div class="palang">
+        <div class="num" id="harianTeks"></div>
+        <div class="harian" id="lapHarian"></div>
+        <div class="paksi" id="paksiHarian"></div>
+      </div>
+      <div class="label tajuk-lap">Mengikut bulan</div>
+      <div class="palang" id="lapBulan"></div>
+      <div class="label tajuk-lap">Mengikut kategori</div>
+      <div class="palang" id="lapKategori"></div>
+      <div class="label tajuk-lap">Mengikut bank</div>
+      <div class="palang" id="lapBank"></div>
+      <div class="label tajuk-lap">Baki bank</div>
+      <div class="bank-grid" id="bakiBank"></div>
+    </div>
+    <div id="halamanKomitmen" hidden>
+      <div class="bank-grid" id="ringkasanKomitmen" style="margin-top:10px"></div>
+      <button class="tambah-kom" id="tambahKomitmen">Tambah komitmen</button>
+      <div id="senaraiKomitmen"></div>
+    </div>
+    <div id="halamanTuntutan" hidden>
+      <div class="chips" id="pilihKategori" style="margin-top:8px"></div>
+      <div class="card">
+        <div class="baki num" id="jumlahTuntutan"></div>
+        <div class="label" id="bilanganTuntutan"></div>
+        <div class="eksport"><button id="eksportExcel"></button><button id="eksportZip"></button></div>
+      </div>
+      <div id="senaraiTuntutan" style="margin-top:12px"></div>
+    </div>
+    <div id="halamanTetapan" hidden>
+      <button class="ghost" id="kembali">Kembali</button>
+      <div class="akaun">
+        <div><small>Log masuk sebagai</small><b id="emelAkaun"></b></div>
+        <button id="keluarAkaun">Log keluar</button>
+      </div>
+      <details class="lipat" data-seksyen="kategori" open>
+        <summary class="label">Kategori</summary>
+        <div id="tKategori"></div>
+        <button class="tambah-kom" data-tambah="kategori">Tambah</button>
+      </details>
+      <details class="lipat" data-seksyen="bank" open>
+        <summary class="label">Bank</summary>
+        <div id="tBank"></div>
+        <button class="tambah-kom" data-tambah="bank">Tambah</button>
+      </details>
+      <details class="lipat" data-seksyen="jenis" open>
+        <summary class="label">Jenis</summary>
+        <div id="tJenis"></div>
+        <button class="tambah-kom" data-tambah="jenis">Tambah</button>
+      </details>
+    </div>
+    <button class="ke-atas" id="keAtas" aria-label="Naik ke atas" hidden>↑</button>
+  </div>
+  <nav class="nav">
+    <button class="on" id="navUtama">Utama</button><button id="navKomitmen">Komitmen</button><button id="navTuntutan">Tuntutan</button><button id="navLaporan">Laporan</button>
+  </nav>
+</section>
+
+<section class="screen" id="tambah">
+  <div class="scroll">
+    <div class="top"><button class="ghost" id="tutup">✕ Tutup</button><div class="brand" id="tajukBorang"></div><button class="ghost buang" id="buang" hidden>Padam rekod</button></div>
+    <div class="amount" id="kotakAmaun" tabindex="0" aria-label="Amaun, taip nombor"><span class="label">RM</span> <span class="num" id="amaun">0.00</span></div>
+    <input class="field" id="kenyataan" maxlength="80" placeholder="Kenyataan, cth. Sarapan Pagi" aria-label="Kenyataan">
+    <div class="label" style="margin-top:8px">Tarikh</div>
+    <input class="field" type="date" id="tarikh" aria-label="Tarikh">
+    <div class="label" style="margin-top:8px">Kategori</div>
+    <div class="chips" id="kategori"><button aria-pressed="true">Makan</button><button>Minyak</button><button>Bil</button><button>Rumah</button><button>Peribadi</button></div>
+    <div class="label" id="labelBank">Bank</div>
+    <div class="chips" id="bank"><button aria-pressed="true">Tunai</button><button>Maybank</button><button>BSN</button><button>TnG</button></div>
+    <div class="label">Jenis</div>
+    <div class="chips" id="jenis"><button aria-pressed="true">Belanja</button><button>Simpanan</button><button>Pindahan</button></div>
+    <div id="kotakKe" hidden>
+      <div class="label">Ke bank</div>
+      <div class="chips" id="ke"><button>Tunai</button><button aria-pressed="true">Maybank</button><button>BSN</button><button>TnG</button></div>
+    </div>
+    <label class="resit"><span id="teksResit"></span><input type="file" id="failResit" accept="image/*,application/pdf"></label>
+    <a class="buka-resit" id="bukaResit" target="_blank" rel="noopener" hidden>Buka resit</a>
+  </div>
+  <div class="bottom">
+    <div class="pad" id="pad">
+      <button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button><button>00</button><button>0</button><button aria-label="Padam">⌫</button>
+    </div>
+    <div class="save"><button id="lagi">Simpan &amp; tambah lagi</button><button class="primary" id="simpan">Simpan</button></div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="drive.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const rm = sen => (sen / 100).toLocaleString('en-MY', {minimumFractionDigits: 2});
+  // Dua bahasa: teks asal Bahasa Melayu dijadikan kunci. Nilai yang disimpan kekal dalam BM.
+  const EN = {
+    'Perbelanjaan bulan ini': 'Spending this month', 'Perbelanjaan': 'Spending', 'Tambah belanja': 'Add expense',
+    'TAMBAH BELANJA': 'ADD EXPENSE', 'KEMASKINI': 'EDIT', 'Padam rekod': 'Delete record', 'Tarikh': 'Date',
+    'Kembali ke bulan ini': 'Back to this month', 'Anda sedang mengemas kini': 'You are updating',
+    'Bulan sebelumnya': 'Previous month', 'Bulan seterusnya': 'Next month', 'Pilih bulan': 'Choose month',
+    'Tiada rekod': 'No records', 'HARI INI': 'TODAY', 'SEMALAM': 'YESTERDAY', 'Rekod dikemas kini': 'Record updated',
+    'Pilih tarikh sehingga hari ini.': 'Choose a date up to today.',
+    'Baki bank': 'Bank balances', 'Utama': 'Home', 'Komitmen': 'Commitments', 'Tuntutan': 'Claims', 'Laporan': 'Reports',
+    '✕ Tutup': '✕ Close', 'Kategori': 'Category', 'Jenis': 'Type', 'Bank': 'Bank', 'Daripada bank': 'From bank', 'Ke bank': 'To bank',
+    'Makan': 'Food', 'Minyak': 'Fuel', 'Bil': 'Bills', 'Rumah': 'Home', 'Peribadi': 'Personal', 'Tunai': 'Cash',
+    'Belanja': 'Expense', 'Simpanan': 'Savings', 'Pindahan': 'Transfer',
+    '📷 Ambil gambar atau pilih resit': '📷 Take a photo or choose a receipt',
+    'Simpan & tambah lagi': 'Save & add another', 'Simpan': 'Save',
+    'Kenyataan, cth. Sarapan Pagi': 'Description, e.g. Breakfast', 'Kenyataan': 'Description',
+    'Amaun, taip nombor': 'Amount, type a number', 'Padam': 'Delete', 'Penyelenggaraan': 'Settings',
+    '👁 Tunjuk jumlah': '👁 Show amounts', '🙈 Sembunyi jumlah': '🙈 Hide amounts',
+    'Padam rekod?': 'Delete record?', 'Ya, padam': 'Yes, delete', 'Batal': 'Cancel', 'Rekod dipadam': 'Record deleted',
+    'Belum lengkap': 'Incomplete', 'Masukkan amaun.': 'Enter an amount.', 'Masukkan kenyataan.': 'Enter a description.',
+    'Bank sama': 'Same bank', 'Pilih bank penerima yang berbeza.': 'Choose a different receiving bank.',
+    'Belanja disimpan': 'Expense saved', 'Pengurusan kewangan peribadi': 'Personal finance manager', 'Log masuk dengan Google': 'Sign in with Google',
+    'Hanya akaun Gmail. Data anda disimpan dalam Google Drive anda sendiri.': 'Gmail accounts only. Your data is stored in your own Google Drive.',
+    'Hidupkan Pengesahan 2 Langkah pada akaun Google anda untuk keselamatan.': 'Turn on 2-Step Verification on your Google account for security.',
+    'Lakaran: rekod belum disimpan ke Google Drive.': 'Mockup: records are not yet saved to Google Drive.', 'Log masuk sebagai': 'Signed in as', 'Log keluar': 'Sign out', 'Log keluar?': 'Sign out?',
+    'Log masuk gagal': 'Sign-in failed', 'Sila cuba sekali lagi.': 'Please try again.',
+    'Perkhidmatan Google belum dimuatkan. Semak internet dan muat semula halaman.': 'Google services have not loaded. Check your internet and reload the page.',
+    'Benarkan tetingkap pop-up, kemudian cuba lagi.': 'Allow pop-ups, then try again.', 'Akaun tidak dibenarkan': 'Account not allowed', 'Hanya akaun Gmail boleh digunakan.': 'Only Gmail accounts can be used.', 'Mengikut bulan': 'By month', 'Statistik': 'Statistics', 'Belanja harian': 'Daily spending', 'Purata sehari': 'Daily average', 'hari': 'days', 'daripada': 'of', 'Berbanding bulan lalu': 'Vs last month', 'lebih daripada': 'more than', 'kurang daripada': 'less than', 'Belanja terbesar': 'Biggest expense', 'Hari paling tinggi': 'Highest day', 'Kategori teratas': 'Top category', 'Hari tanpa belanja': 'No-spend days', 'Mengikut kategori': 'By category', 'Mengikut bank': 'By bank', 'Naik ke atas': 'Back to top', 'rekod': 'records', 'Semua perbelanjaan': 'All expenses', 'Belum dibina dalam lakaran ini': 'Not built in this mockup yet',
+  };
+  let bahasa = localStorage.getItem('duitku-bahasa') === 'en' ? 'en' : 'ms';
+  const t = teks => bahasa === 'en' && Object.hasOwn(EN, teks) ? EN[teks] : teks;
+  const tema = {background: '#0c1222', color: '#eaf1ff', confirmButtonColor: '#6a4cf0', cancelButtonColor: '#2a3658'};
+  const dialog = opts => Swal.fire({...tema, ...opts});
+  const toast = (title, icon = 'success') => dialog({toast: true, position: 'top', icon, titleText: title, showConfirmButton: false, timer: 1800, timerProgressBar: true});
+
+  // Simpan nilai asal sebelum apa-apa diterjemah
+  document.querySelectorAll('.chips button').forEach(b => b.dataset.v = b.textContent);
+  const teksStatik = [], atributStatik = [];
+  const pejalan = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = pejalan.nextNode());) {
+    const kunci = n.textContent.trim();
+    if (kunci in EN && n.parentElement.tagName !== 'SCRIPT') teksStatik.push([n, n.textContent, kunci]);
+  }
+  document.querySelectorAll('[aria-label], [placeholder]').forEach(e => ['aria-label', 'placeholder'].forEach(a => {
+    if (e.hasAttribute(a)) atributStatik.push([e, a, e.getAttribute(a)]);
+  }));
+
+  // Tarikh contoh untuk lakaran
+  const hariIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const HARI_INI = hariIso(new Date()), SEMALAM = hariIso(new Date(Date.now() - 864e5)), BULAN_INI = HARI_INI.slice(0, 7);
+  let bulan = BULAN_INI;
+  const keDate = iso => new Date(iso + 'T12:00:00');
+  const format = (iso, pilihanFormat) => keDate(iso).toLocaleDateString(bahasa === 'en' ? 'en-GB' : 'ms-MY', pilihanFormat);
+  const namaBulan = b => format(b + '-01', {month: 'long', year: 'numeric'});
+  const labelHari = iso => {
+    const pendek = format(iso, {day: 'numeric', month: 'short'});
+    const awalan = iso === HARI_INI ? t('HARI INI') + ' · ' : iso === SEMALAM ? t('SEMALAM') + ' · ' : '';
+    return (awalan + pendek).toUpperCase();
+  };
+  const hariAkhir = b => `${b}-${new Date(+b.slice(0, 4), +b.slice(5), 0).getDate()}`;
+
+  function terjemah() {
+    document.documentElement.lang = bahasa;
+    teksStatik.forEach(([n, asal, kunci]) => n.textContent = asal.replace(kunci, t(kunci)));
+    atributStatik.forEach(([e, a, asal]) => e.setAttribute(a, t(asal)));
+    $('labelBank').textContent = t($('kotakKe').hidden ? 'Bank' : 'Daripada bank');
+    $('tajukBorang').textContent = t(edit ? 'KEMASKINI' : 'TAMBAH BELANJA');
+    $('bahasa').textContent = bahasa === 'en' ? 'BM' : 'EN';
+    $('bahasa').setAttribute('aria-label', bahasa === 'en' ? 'Tukar ke Bahasa Melayu' : 'Switch to English');
+  }
+
+  // Baki awal setiap bank (dalam sen)
+  let AWAL = {Tunai: 0, Maybank: 0, BSN: 0, TnG: 0};
+  let KATEGORI = ['Makan', 'Minyak', 'Bil', 'Rumah', 'Peribadi'];
+  let KESAN = {Belanja: 'tolak', Simpanan: 'tambah', Pindahan: 'pindah'};
+  const contoh = (tarikh, nama, kategori, bank, sen, jenis = 'Belanja', ke = null) => ({tarikh, nama, kategori, bank, sen, jenis, ke});
+  let rekod = [];
+  const keterangan = r => KESAN[r.jenis] === 'pindah' ? `${t(r.kategori)} · ${t(r.bank)} → ${t(r.ke)}`
+    : `${t(r.kategori)} · ${t(r.bank)}${KESAN[r.jenis] === 'tambah' ? ' · ' + t(r.jenis) : ''}`;
+  // Belanja tolak, Simpanan tambah, Pindahan alih. Dikira sehingga akhir bulan yang dilihat.
+  function kiraBaki() {
+    const baki = {...AWAL};
+    for (const r of rekod) {
+      if (r.tarikh.slice(0, 7) > bulan) continue;
+      if (KESAN[r.jenis] === 'tambah') baki[r.bank] += r.sen;
+      else baki[r.bank] -= r.sen;
+      if (KESAN[r.jenis] === 'pindah') baki[r.ke] += r.sen;
+    }
+    return baki;
+  }
+
+  let sorok = localStorage.getItem('duitku-sorok') === '1';
+  $('sorok').onclick = $('sorokLaporan').onclick = () => {
+    sorok = !sorok;
+    localStorage.setItem('duitku-sorok', sorok ? '1' : '0');
+    lukis();
+  };
+
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className: cls || '', textContent: text || ''});
+  const tambah = senarai => senarai.reduce((a, r) => a + r.sen, 0);
+
+  function lukis() {
+    jadualSimpan();
+    isiChips();
+    lukisTetapan();
+    lukisKomitmen();
+    lukisTuntutan();
+    lukisLaporan();
+    lukisStatistik();
+    $('eksportBulan').textContent = '⬇ ' + t('Excel bulan ini');
+    $('eksportTahun').textContent = `⬇ ${t('Excel tahun')} ${bulan.slice(0, 4)}`;
+    $('eksportTahun').disabled = !rekod.some(r => r.tarikh.startsWith(bulan.slice(0, 4)));
+    $('eksportBulan').disabled = !rekod.some(r => r.tarikh.startsWith(bulan));
+    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan)).sort((a, b) => b.tarikh.localeCompare(a.tarikh));
+    const ikut = {};
+    for (const r of bulanan) ikut[r.kategori] = (ikut[r.kategori] || 0) + r.sen;
+    const jumlah = Object.values(ikut).reduce((a, v) => a + v, 0);
+    const papar = v => sorok ? 'RM ••••' : 'RM ' + rm(v);
+
+    $('namaBulan').textContent = namaBulan(bulan) + ' ▾';
+    $('pilihBulan').value = bulan;
+    $('selepas').disabled = bulan >= BULAN_INI;
+    $('amaranBulan').hidden = bulan === BULAN_INI || !$('halamanTetapan').hidden;
+    $('amaranBulan').firstElementChild.textContent = `${t('Anda sedang mengemas kini')} ${namaBulan(bulan)}`;
+    document.querySelector('.card .label').textContent = t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
+    $('belanja').textContent = papar(jumlah);
+    $('sorok').textContent = $('sorokLaporan').textContent = t(sorok ? '👁 Tunjuk jumlah' : '🙈 Sembunyi jumlah');
+    $('ikutKategori').replaceChildren(...Object.entries(ikut).sort((a, b) => b[1] - a[1]).map(([nama, v]) => {
+      const baris = el('section'), atas = el('div'), bar = el('i'), isi = el('b');
+      atas.append(el('span', '', t(nama)), el('span', 'num', papar(v)));
+      isi.style.width = sorok ? '0' : (v / jumlah * 100) + '%';
+      bar.append(isi);
+      baris.append(atas, bar);
+      return baris;
+    }));
+    $('bakiBank').replaceChildren(...Object.entries(kiraBaki()).map(([nama, v]) => {
+      const kotak = el('section');
+      kotak.append(el('small', '', t(nama)), el('b', 'num', papar(v)));
+      return kotak;
+    }));
+
+    const senarai = $('senarai');
+    senarai.replaceChildren();
+    if (bulanan.length) senarai.append(el('div', 'label tajuk-senarai', `${t('Semua perbelanjaan')} · ${bulanan.length} ${t('rekod')}`));
+    if (!bulanan.length) senarai.append(el('div', 'kosong', t('Tiada rekod')));
+    for (const tarikh of new Set(bulanan.map(r => r.tarikh))) {
+      const kumpulan = bulanan.filter(r => r.tarikh === tarikh);
+      const kepala = el('div', 'day');
+      kepala.append(el('span', '', labelHari(tarikh)), el('span', 'num', 'RM ' + rm(tambah(kumpulan))));
+      senarai.append(kepala);
+      for (const r of kumpulan) {
+        const baris = el('button', 'row');
+        const info = el('div', 'info');
+        info.append(el('b', '', r.nama), el('small', '', keterangan(r) + (r.resit ? ' · 📎' : '') + (r.catatan ? ` · 📝 ${r.catatan}` : '')));
+        baris.append(el('div', 'dot'), info, el('div', 'num', rm(r.sen)));
+        baris.onclick = () => bukaBorang(r);
+        senarai.append(baris);
+      }
+    }
+  }
+
+  // Borang tambah dan kemaskini
+  let sen = 0, edit = null;
+  const pilihan = id => $(id).querySelector('[aria-pressed="true"]').dataset.v;
+  const tekan = (id, nilai) => $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === nilai));
+  function segarJenis() {
+    const pindah = KESAN[pilihan('jenis')] === 'pindah';
+    $('kotakKe').hidden = !pindah;
+    $('labelBank').textContent = t(pindah ? 'Daripada bank' : 'Bank');
+  }
+  function kosongkan() { sen = 0; lampiran = null; $('amaun').textContent = '0.00'; $('kenyataan').value = ''; segarResit(); }
+
+  function bukaBorang(r = null) {
+    edit = r;
+    kosongkan();
+    segarResit();
+    $('tarikh').max = HARI_INI;
+    $('tarikh').value = r ? r.tarikh : bulan === BULAN_INI ? HARI_INI : hariAkhir(bulan);
+    const bank = Object.keys(AWAL);
+    tekan('kategori', r ? r.kategori : KATEGORI[0]);
+    tekan('bank', r ? r.bank : bank[0]);
+    tekan('jenis', r ? r.jenis : Object.keys(KESAN)[0]);
+    tekan('ke', r && r.ke || bank[1] || bank[0]);
+    if (r) {
+      sen = r.sen;
+      $('amaun').textContent = rm(sen);
+      $('kenyataan').value = r.nama;
+    }
+    $('tajukBorang').textContent = t(r ? 'KEMASKINI' : 'TAMBAH BELANJA');
+    $('buang').hidden = !r;
+    $('lagi').hidden = !!r;
+    segarJenis();
+    document.body.classList.add('adding');
+    $('kotakAmaun').focus();
+  }
+  function tutupBorang() { edit = null; kosongkan(); document.body.classList.remove('adding'); }
+
+  function simpan(tutup) {
+    const nama = $('kenyataan').value.trim(), tarikh = $('tarikh').value;
+    const amaran = (tajuk, teks) => dialog({icon: 'info', title: t(tajuk), text: t(teks)});
+    if (!sen) return amaran('Belum lengkap', 'Masukkan amaun.');
+    if (!nama) return amaran('Belum lengkap', 'Masukkan kenyataan.');
+    if (!tarikh || tarikh > HARI_INI) return amaran('Belum lengkap', 'Pilih tarikh sehingga hari ini.');
+    const jenis = pilihan('jenis'), bank = pilihan('bank'), ke = KESAN[jenis] === 'pindah' ? pilihan('ke') : null;
+    if (bank === ke) return amaran('Bank sama', 'Pilih bank penerima yang berbeza.');
+    const baharu = contoh(tarikh, nama, pilihan('kategori'), bank, sen, jenis, ke);
+    if (lampiran) Object.assign(baharu, {fail: lampiran, resit: lampiran.name, resitId: null});
+    const dikemas = !!edit;
+    if (edit) rekod[rekod.indexOf(edit)] = {...edit, ...baharu};
+    else rekod.unshift(baharu);
+    bulan = tarikh.slice(0, 7);  // tunjuk bulan tempat rekod itu berada
+    lukis();
+    if (tutup || dikemas) tutupBorang(); else kosongkan();
+    toast(t(dikemas ? 'Rekod dikemas kini' : 'Belanja disimpan'));
+  }
+
+  $('buang').onclick = async () => {
+    const r = edit;
+    const jawab = await dialog({icon: 'warning', title: t('Padam rekod?'), text: `${r.nama} – RM ${rm(r.sen)}`, showCancelButton: true, confirmButtonText: t('Ya, padam'), cancelButtonText: t('Batal')});
+    if (!jawab.isConfirmed) return;
+    rekod = rekod.filter(x => x !== r);
+    tutupBorang();
+    lukis();
+    toast(t('Rekod dipadam'));
+  };
+
+  function taip(k) {
+    const next = k === '⌫' ? Math.floor(sen / 10) : Number(String(sen) + k);
+    if (next <= 99999999) sen = next;
+    $('amaun').textContent = rm(sen);
+  }
+  $('pad').addEventListener('click', e => {
+    if (e.target.tagName === 'BUTTON') taip(e.target.textContent);
+  });
+  // Papan kekunci laptop: taip amaun, Enter untuk simpan
+  $('kotakAmaun').addEventListener('keydown', e => {
+    if (/^\d$/.test(e.key)) taip(e.key);
+    else if (e.key === 'Backspace') taip('⌫');
+    else if (e.key === 'Enter') $('kenyataan').focus();
+  });
+  $('kenyataan').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    e.stopPropagation();
+    $('kenyataan').blur();
+    simpan(true);
+  });
+  document.querySelectorAll('.chips').forEach(group => group.addEventListener('click', e => {
+    if (e.target.tagName !== 'BUTTON') return;
+    if (e.target.dataset.baru) {
+      // Item baharu terus dipilih, tanpa menutup borang
+      borangTetapan(e.target.dataset.baru).then(nama => {
+        if (!nama) return;
+        tekan(group.id, nama);
+        segarJenis();
+      });
+      return;
+    }
+    tekan(group.id, e.target.dataset.v);
+    if (group.id === 'jenis') segarJenis();
+  }));
+
+  // Pilihan bulan
+  function tukarBulan(b) {
+    if (!b || b > BULAN_INI) return;
+    bulan = b;
+    if (document.body.classList.contains('adding')) tutupBorang();
+    lukis();
+  }
+  function anjak(langkah) {
+    const d = keDate(bulan + '-01');
+    d.setMonth(d.getMonth() + langkah);
+    tukarBulan(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  $('sebelum').setAttribute('aria-label', 'Bulan sebelumnya');
+  $('selepas').setAttribute('aria-label', 'Bulan seterusnya');
+  atributStatik.push([$('sebelum'), 'aria-label', 'Bulan sebelumnya'], [$('selepas'), 'aria-label', 'Bulan seterusnya']);
+  $('sebelum').onclick = () => anjak(-1);
+  $('selepas').onclick = () => anjak(1);
+  $('pilihBulan').max = BULAN_INI;
+  $('namaBulan').onclick = () => $('pilihBulan').showPicker?.();
+  $('pilihBulan').onchange = e => tukarBulan(e.target.value);
+  $('bulanIni').onclick = () => tukarBulan(BULAN_INI);
+
+  // ---------- Modul Komitmen ----------
+  Object.assign(EN, {
+    'Tambah komitmen': 'Add commitment', 'Kemaskini komitmen': 'Edit commitment', 'Jumlah': 'Total', 'Sudah dibayar': 'Paid', 'Belum dibayar': 'Unpaid',
+    'Selesai': 'Done', 'Lewat': 'Overdue', 'Belum': 'Pending', 'Tanda selesai': 'Mark as paid', 'Batal selesai': 'Undo',
+    'Bulanan': 'Monthly', 'Tahunan': 'Yearly', 'Lain-lain': 'Other', 'Setiap': 'Every', 'bulan': 'months',
+    'Nama komitmen': 'Commitment name', 'Amaun (RM)': 'Amount (RM)', 'Kekerapan': 'Frequency', 'Selang bulan (untuk Lain-lain)': 'Interval in months (for Other)',
+    'Tarikh akhir pertama': 'First due date', 'Tarikh bayaran': 'Payment date', 'Jumlah bayaran (RM)': 'Amount paid (RM)', 'Resit (gambar atau PDF)': 'Receipt (image or PDF)',
+    'Masukkan nama dan amaun.': 'Enter a name and amount.', 'Selang bulan mestilah 1 hingga 60.': 'The interval must be 1 to 60 months.',
+    'Muat naik resit (maksimum 5MB).': 'Upload a receipt (5MB at most).', 'Batalkan tanda selesai?': 'Undo this payment?',
+    'Rekod perbelanjaannya akan dipadam.': 'Its expense record will be deleted.', 'Ya, batalkan': 'Yes, undo', 'Padam komitmen?': 'Delete commitment?',
+    'Rekod bayaran lepas dikekalkan.': 'Past payment records are kept.', 'Komitmen disimpan': 'Commitment saved', 'Komitmen dipadam': 'Commitment deleted',
+    'Direkodkan sebagai perbelanjaan': 'Recorded as an expense', 'Tiada komitmen bulan ini': 'No commitments this month',
+    'komitmen perlu dibayar': 'commitments need paying', 'Catatan (pilihan)': 'Remark (optional)', '📅 Kalendar': '📅 Calendar',
+    'Tiada resit (contohnya auto-debit)': 'No receipt (e.g. auto-debit)', 'Muat naik resit (maksimum 5MB) atau tandakan tiada resit.': 'Upload a receipt (5MB at most) or tick no receipt.',
+  });
+  let komitmen = [];
+
+  const nomborBulan = iso => +iso.slice(0, 4) * 12 + +iso.slice(5, 7);
+  const jatuhTempoh = (x, b) => { const beza = nomborBulan(b) - nomborBulan(x.mula); return beza >= 0 && beza % x.selang === 0; };
+  const tarikhAkhir = (x, b) => `${b}-${String(Math.min(+x.mula.slice(8), +hariAkhir(b).slice(8))).padStart(2, '0')}`;
+  const bayaran = (x, b) => rekod.find(r => r.komitmenId === x.id && r.tempoh === b);
+  const kekerapan = x => x.selang === 1 ? t('Bulanan') : x.selang === 12 ? t('Tahunan') : `${t('Setiap')} ${x.selang} ${t('bulan')}`;
+
+  function lukisKomitmen() {
+    const bulanItu = komitmen.filter(x => jatuhTempoh(x, bulan)).sort((a, b) => tarikhAkhir(a, bulan).localeCompare(tarikhAkhir(b, bulan)));
+    const dibayar = bulanItu.reduce((a, x) => a + (bayaran(x, bulan)?.sen || 0), 0);
+    const belum = tambah(bulanItu.filter(x => !bayaran(x, bulan)));
+    $('ringkasanKomitmen').replaceChildren(...[['Jumlah', dibayar + belum], ['Sudah dibayar', dibayar], ['Belum dibayar', belum]].map(([nama, v]) => {
+      const kotak = el('section');
+      kotak.append(el('small', '', t(nama)), el('b', 'num', 'RM ' + rm(v)));
+      return kotak;
+    }));
+    const senarai = $('senaraiKomitmen');
+    senarai.replaceChildren();
+    if (!bulanItu.length) senarai.append(el('div', 'kosong', t('Tiada komitmen bulan ini')));
+    for (const x of bulanItu) {
+      const rekodBayar = bayaran(x, bulan), akhir = tarikhAkhir(x, bulan);
+      const status = rekodBayar ? 'Selesai' : akhir < HARI_INI ? 'Lewat' : 'Belum';
+      const kad = el('div', 'kom ' + status.toLowerCase());
+      const butiran = el('button', 'butiran'), info = el('div', 'info');
+      info.append(el('b', '', x.nama), el('small', '', `${format(akhir, {day: 'numeric', month: 'short'})} · ${kekerapan(x)} · ${t(x.bank)}`));
+      butiran.append(info, el('div', 'num', 'RM ' + rm(rekodBayar ? rekodBayar.sen : x.sen)));
+      butiran.onclick = () => borangKomitmen(x);
+      const tindakan = el('button', 'tindakan', t(rekodBayar ? 'Batal selesai' : 'Tanda selesai'));
+      tindakan.onclick = () => rekodBayar ? batalSelesai(rekodBayar) : tandaSelesai(x, bulan);
+      const bawah = el('div', 'bawah');
+      const kalendar = el('button', 'tindakan', t('📅 Kalendar'));
+      kalendar.onclick = () => window.open(pautanKalendar(x), '_blank', 'noopener');
+      const butang = el('div', 'butang');
+      butang.append(kalendar, tindakan);
+      bawah.append(el('span', 'status', t(status)), butang);
+      kad.append(butiran, bawah);
+      if (rekodBayar?.catatan) kad.append(el('div', 'catatan', `📝 ${rekodBayar.catatan}`));
+      senarai.append(kad);
+    }
+    // Peringatan: bulan semasa, lewat atau tinggal 7 hari
+    const had = new Date(keDate(HARI_INI).getTime() + 7 * 864e5).toISOString().slice(0, 10);
+    const perlu = komitmen.filter(x => jatuhTempoh(x, BULAN_INI) && !bayaran(x, BULAN_INI) && tarikhAkhir(x, BULAN_INI) <= had).length;
+    $('peringatan').hidden = !perlu;
+    $('peringatan').textContent = `⏰ ${perlu} ${t('komitmen perlu dibayar')} ›`;
+  }
+
+  const medan = (label, html) => `<label class="medan"><span>${t(label)}</span>${html}</label>`;
+  const selamat = teks => teks.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const opsyen = (id, senarai) => `<select class="field" id="${id}">${senarai.map(v => `<option value="${selamat(v)}">${selamat(t(v))}</option>`).join('')}</select>`;
+  const nilaiChips = id => [...$(id).querySelectorAll('button[data-v]')].map(b => b.dataset.v);
+
+  // Pautan acara Google Calendar: pengguna sendiri yang menekan Simpan di sana.
+  // Hanya nama komitmen dihantar, tanpa amaun atau bank.
+  function pautanKalendar(x) {
+    let b = BULAN_INI;
+    for (let i = 0; i < 120 && !(jatuhTempoh(x, b) && tarikhAkhir(x, b) >= HARI_INI); i++) {
+      const n = nomborBulan(b);  // nombor bulan + 1
+      b = `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`;
+    }
+    const mula = x.mula > HARI_INI ? x.mula : tarikhAkhir(x, b);
+    const esok = new Date(keDate(mula).getTime() + 864e5).toISOString().slice(0, 10);
+    const hari = +x.mula.slice(8);
+    // Hari 29 hingga 31: guna hari terakhir yang ada dalam bulan itu
+    const hujung = hari > 28 ? `;BYMONTHDAY=${Array.from({length: hari - 27}, (_, i) => 28 + i)};BYSETPOS=-1` : '';
+    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+      action: 'TEMPLATE', text: `DuitKu: ${x.nama}`, dates: `${mula.replaceAll('-', '')}/${esok.replaceAll('-', '')}`,
+      recur: `RRULE:FREQ=MONTHLY;INTERVAL=${x.selang}${hujung}`,
+    });
+  }
+
+  async function borangKomitmen(x = null) {
+    const hasil = await dialog({
+      title: t(x ? 'Kemaskini komitmen' : 'Tambah komitmen'),
+      html: medan('Nama komitmen', '<input class="field" id="kNama" maxlength="60">')
+        + medan('Amaun (RM)', '<input class="field" id="kAmaun" type="number" inputmode="decimal" step="0.01" min="0">')
+        + medan('Kekerapan', opsyen('kKekerapan', ['Bulanan', 'Tahunan', 'Lain-lain']))
+        + medan('Selang bulan (untuk Lain-lain)', '<input class="field" id="kSelang" type="number" min="1" max="60">')
+        + medan('Tarikh akhir pertama', '<input class="field" id="kMula" type="date">')
+        + medan('Kategori', opsyen('kKategori', nilaiChips('kategori')))
+        + medan('Bank', opsyen('kBank', nilaiChips('bank')))
+        + medan('Jenis', opsyen('kJenis', Object.keys(KESAN).filter(j => KESAN[j] !== 'pindah'))),
+      didOpen: () => {
+        // Nilai pengguna diisi melalui .value, bukan dimasukkan ke dalam HTML
+        $('kNama').value = x?.nama || '';
+        $('kAmaun').value = x ? (x.sen / 100).toFixed(2) : '';
+        $('kKekerapan').value = !x || x.selang === 1 ? 'Bulanan' : x.selang === 12 ? 'Tahunan' : 'Lain-lain';
+        $('kSelang').value = x && ![1, 12].includes(x.selang) ? x.selang : 3;
+        $('kMula').value = x?.mula || HARI_INI;
+        $('kKategori').value = x?.kategori || KATEGORI[0];
+        $('kBank').value = x?.bank || Object.keys(AWAL)[0];
+        if (x) $('kJenis').value = x.jenis;
+      },
+      preConfirm: () => {
+        const nama = $('kNama').value.trim(), sen = Math.round($('kAmaun').value * 100), jenisKekerapan = $('kKekerapan').value;
+        const selang = jenisKekerapan === 'Bulanan' ? 1 : jenisKekerapan === 'Tahunan' ? 12 : +$('kSelang').value;
+        if (!nama || !(sen > 0) || !$('kMula').value) return Swal.showValidationMessage(t('Masukkan nama dan amaun.'));
+        if (!Number.isInteger(selang) || selang < 1 || selang > 60) return Swal.showValidationMessage(t('Selang bulan mestilah 1 hingga 60.'));
+        return {nama, sen, selang, mula: $('kMula').value, kategori: $('kKategori').value, bank: $('kBank').value, jenis: $('kJenis').value};
+      },
+      showCancelButton: true, confirmButtonText: t('Simpan'), cancelButtonText: t('Batal'),
+      showDenyButton: !!x, denyButtonText: t('Padam'),
+    });
+    if (hasil.isDenied) {
+      const pasti = await dialog({icon: 'warning', title: t('Padam komitmen?'), text: t('Rekod bayaran lepas dikekalkan.'), showCancelButton: true, confirmButtonText: t('Ya, padam'), cancelButtonText: t('Batal')});
+      if (!pasti.isConfirmed) return;
+      komitmen = komitmen.filter(y => y !== x);
+      lukis();
+      return toast(t('Komitmen dipadam'));
+    }
+    if (!hasil.isConfirmed) return;
+    if (x) Object.assign(x, hasil.value);
+    else komitmen.push({id: Date.now(), ...hasil.value});
+    lukis();
+    toast(t('Komitmen disimpan'));
+  }
+
+  async function tandaSelesai(x, tempoh) {
+    const hasil = await dialog({
+      title: x.nama,
+      html: medan('Jumlah bayaran (RM)', '<input class="field" id="bAmaun" type="number" inputmode="decimal" step="0.01" min="0">')
+        + medan('Tarikh bayaran', '<input class="field" id="bTarikh" type="date">')
+        + medan('Resit (gambar atau PDF)', '<input class="field" id="bResit" type="file" accept="image/*,application/pdf">')
+        + `<label class="semak"><input type="checkbox" id="bTiada">${t('Tiada resit (contohnya auto-debit)')}</label>`
+        + medan('Catatan (pilihan)', '<input class="field" id="bCatatan" maxlength="120">'),
+      didOpen: () => {
+        $('bAmaun').value = (x.sen / 100).toFixed(2);
+        $('bTarikh').value = HARI_INI;
+        $('bTarikh').max = HARI_INI;
+        $('bTiada').onchange = () => { $('bResit').disabled = $('bTiada').checked; if ($('bTiada').checked) $('bResit').value = ''; };
+      },
+      preConfirm: () => {
+        const sen = Math.round($('bAmaun').value * 100), tarikh = $('bTarikh').value, fail = $('bResit').files[0];
+        if (!(sen > 0)) return Swal.showValidationMessage(t('Masukkan amaun.'));
+        if (!tarikh || tarikh > HARI_INI) return Swal.showValidationMessage(t('Pilih tarikh sehingga hari ini.'));
+        const sah = fail && fail.size <= 5 * 1024 * 1024 && /^image\/|^application\/pdf$/.test(fail.type);
+        if (!$('bTiada').checked && !sah) return Swal.showValidationMessage(t('Muat naik resit (maksimum 5MB) atau tandakan tiada resit.'));
+        return {sen, tarikh, resit: $('bTiada').checked ? '' : fail.name, fail: $('bTiada').checked ? null : fail, catatan: $('bCatatan').value.trim()};  // lakaran: nama fail sahaja, fail tidak disimpan
+      },
+      showCancelButton: true, confirmButtonText: t('Tanda selesai'), cancelButtonText: t('Batal'),
+    });
+    if (!hasil.isConfirmed || bayaran(x, tempoh)) return;  // tidak boleh direkod dua kali
+    const {sen, tarikh, resit, fail, catatan} = hasil.value;
+    rekod.unshift({...contoh(tarikh, x.nama, x.kategori, x.bank, sen, x.jenis), komitmenId: x.id, tempoh, resit, fail, catatan});
+    lukis();
+    toast(t('Direkodkan sebagai perbelanjaan'));
+  }
+
+  async function batalSelesai(r) {
+    const jawab = await dialog({icon: 'warning', title: t('Batalkan tanda selesai?'), text: t('Rekod perbelanjaannya akan dipadam.'), showCancelButton: true, confirmButtonText: t('Ya, batalkan'), cancelButtonText: t('Batal')});
+    if (!jawab.isConfirmed) return;
+    rekod = rekod.filter(y => y !== r);
+    lukis();
+  }
+  $('tambahKomitmen').onclick = () => borangKomitmen();
+
+  // ---------- Lampiran resit (lakaran: disimpan dalam memori sahaja) ----------
+  Object.assign(EN, {
+    'Muat turun Excel': 'Download Excel', 'Muat turun resit (ZIP)': 'Download receipts (ZIP)', 'ada resit': 'with receipt',
+    'Tiada perbelanjaan bulan ini': 'No expenses this month', 'Tiada resit': 'No receipt', 'Kenyataan': 'Description', 'Amaun (RM)': 'Amount (RM)', 'Resit': 'Receipt',
+    'Gagal memuatkan pustaka. Semak sambungan internet.': 'Could not load the library. Check your internet connection.',
+    'Resit mestilah gambar atau PDF, maksimum 5MB.': 'The receipt must be an image or PDF, 5MB at most.',
+  });
+  const resitSah = f => f && f.size <= 5 * 1024 * 1024 && /^image\/|^application\/pdf$/.test(f.type);
+  let lampiran = null;
+  function segarResit() {
+    const nama = lampiran?.name || edit?.resit;
+    $('bukaResit').hidden = !!lampiran || !edit?.resitId;
+    $('bukaResit').textContent = t('Buka resit');
+    if (edit?.resitId) $('bukaResit').href = `https://drive.google.com/file/d/${edit.resitId}/view`;
+    $('teksResit').textContent = nama ? `📎 ${nama}` : t('📷 Ambil gambar atau pilih resit');
+  }
+  function lampirkan(fail) {
+    if (!fail) return;
+    if (!resitSah(fail)) return dialog({icon: 'info', title: t('Belum lengkap'), text: t('Resit mestilah gambar atau PDF, maksimum 5MB.')});
+    lampiran = fail;
+    segarResit();
+  }
+  $('failResit').onchange = e => { lampirkan(e.target.files[0]); e.target.value = ''; };
+  document.addEventListener('paste', e => {
+    if (!document.body.classList.contains('adding') || Swal.isVisible()) return;
+    const fail = e.clipboardData?.files[0];
+    if (fail) { e.preventDefault(); lampirkan(fail); }
+  });
+  // ---------- Modul Tuntutan ----------
+  let katTuntutan = null;
+  const senaraiTuntutan = () => rekod.filter(r => r.tarikh.startsWith(bulan) && r.kategori === katTuntutan)
+    .sort((a, b) => a.tarikh.localeCompare(b.tarikh));
+  const namaSelamat = teks => teks.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'resit';
+  const namaResit = (r, i) => `${String(i + 1).padStart(2, '0')}_${r.tarikh}_${namaSelamat(r.nama)}_${(r.sen / 100).toFixed(2)}.${namaSelamat(r.resit.split('.').pop())}`;
+
+  function lukisTuntutan() {
+    const ikut = {};
+    for (const r of rekod) if (r.tarikh.startsWith(bulan)) ikut[r.kategori] = (ikut[r.kategori] || 0) + 1;
+    if (!ikut[katTuntutan]) katTuntutan = Object.keys(ikut)[0] || null;
+    $('pilihKategori').replaceChildren(...Object.keys(ikut).map(nama => {
+      const b = el('button', '', `${t(nama)} (${ikut[nama]})`);
+      b.dataset.v = nama;
+      b.setAttribute('aria-pressed', nama === katTuntutan);
+      b.onclick = () => { katTuntutan = nama; lukis(); };
+      return b;
+    }));
+    const pilih = senaraiTuntutan(), berfail = pilih.filter(r => r.resit).length;
+    $('jumlahTuntutan').textContent = 'RM ' + rm(tambah(pilih));
+    $('bilanganTuntutan').textContent = `${pilih.length} ${t('rekod')} · ${berfail} ${t('ada resit')}`;
+    $('eksportExcel').textContent = '⬇ ' + t('Muat turun Excel');
+    $('eksportZip').textContent = '⬇ ' + t('Muat turun resit (ZIP)');
+    $('eksportExcel').disabled = !pilih.length;
+    $('eksportZip').disabled = !berfail;
+    const senarai = $('senaraiTuntutan');
+    senarai.replaceChildren();
+    if (!pilih.length) senarai.append(el('div', 'kosong', t('Tiada perbelanjaan bulan ini')));
+    for (const r of pilih) {
+      const baris = el('button', 'row'), info = el('div', 'info');
+      info.append(el('b', '', r.nama), el('small', '', `${format(r.tarikh, {day: 'numeric', month: 'short'})} · ${r.resit ? '📎 ' + t('Resit') : t('Tiada resit')}`));
+      baris.append(el('div', 'dot'), info, el('div', 'num', rm(r.sen)));
+      baris.onclick = () => bukaBorang(r);
+      senarai.append(baris);
+    }
+  }
+
+  // Pustaka dimuatkan hanya bila diperlukan. Aplikasi sebenar menyimpannya bersama kod.
+  const dimuat = {};
+  const muat = src => dimuat[src] ||= new Promise((berjaya, gagal) => {
+    const skrip = Object.assign(document.createElement('script'), {src});
+    skrip.onload = berjaya;
+    skrip.onerror = () => { delete dimuat[src]; skrip.remove(); gagal(); };
+    document.head.append(skrip);
+  });
+  function muatTurun(blob, nama) {
+    const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(blob), download: nama});
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  const namaFail = hujung => `DuitKu_Tuntutan_${namaSelamat(t(katTuntutan))}_${bulan}.${hujung}`;
+  const gagalMuat = () => dialog({icon: 'error', title: t('Gagal memuatkan pustaka. Semak sambungan internet.')});
+
+  $('eksportExcel').onclick = async () => {
+    try { await muat('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'); } catch { return gagalMuat(); }
+    const pilih = senaraiTuntutan(), buku = new ExcelJS.Workbook(), helaian = buku.addWorksheet(t('Tuntutan'));
+    helaian.columns = [6, 14, 36, 14, 14, 14, 48].map(width => ({width}));
+    helaian.addRow([`DuitKu – ${t('Tuntutan')}: ${t(katTuntutan)}, ${namaBulan(bulan)}`]).font = {bold: true, size: 14};
+    helaian.addRow([]);
+    helaian.addRow(['No.', t('Tarikh'), t('Kenyataan'), t('Bank'), t('Jenis'), t('Amaun (RM)'), t('Resit')]).font = {bold: true};
+    let nombor = 0;
+    pilih.forEach((r, i) => {
+      // Teks pengguna disimpan sebagai rentetan, bukan formula
+      helaian.addRow([++nombor, r.tarikh, r.nama, t(r.bank), t(r.jenis), r.sen / 100, r.resit ? namaResit(r, i) : t('Tiada resit')]);
+    });
+    const akhir = helaian.rowCount;
+    helaian.addRow(['', '', '', '', t('Jumlah'), {formula: `SUM(F4:F${akhir})`, result: tambah(pilih) / 100}]).font = {bold: true};
+    helaian.getColumn(6).numFmt = '#,##0.00';
+    muatTurun(new Blob([await buku.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), namaFail('xlsx'));
+  };
+  $('eksportZip').onclick = async () => {
+    try { await muat('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'); } catch { return gagalMuat(); }
+    const zip = new JSZip();
+    try {
+      for (const [i, r] of senaraiTuntutan().entries()) if (r.resit) zip.file(namaResit(r, i), r.fail || await muatTurunResit(r.resitId));
+    } catch { return dialog({icon: 'error', title: t('Gagal memuatkan data')}); }
+    muatTurun(await zip.generateAsync({type: 'blob'}), namaFail('zip'));
+  };
+
+  // ---------- Modul Laporan ----------
+  // Satu warna untuk magnitud; setiap palang dilabel terus, jadi tiada legenda
+  function palang(bekas, baris, kosong) {
+    const maks = Math.max(1, ...baris.map(b => b.nilai));
+    $(bekas).replaceChildren(...baris.map(({label, nilai, teks, klik, semasa}) => {
+      const item = el(klik ? 'button' : 'div'), atas = el('span'), landas = el('i'), isi = el('b');
+      atas.append(el('span', '', label), el('span', 'num', teks));
+      isi.style.width = sorok ? '0' : (nilai / maks * 100) + '%';
+      landas.append(isi);
+      item.append(atas, landas);
+      if (klik) item.onclick = klik;
+      if (semasa) item.setAttribute('aria-current', 'true');
+      return item;
+    }));
+    if (!baris.length) $(bekas).append(el('div', 'kosong', kosong));
+  }
+  function lukisLaporan() {
+    const papar = v => sorok ? 'RM ••••' : 'RM ' + rm(v);
+    // Enam bulan sehingga bulan yang dilihat
+    const bulanList = Array.from({length: 6}, (_, i) => {
+      const n = nomborBulan(bulan + '-01') - 1 - i;
+      return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`;
+    }).reverse();
+    palang('lapBulan', bulanList.map(b => {
+      const nilai = tambah(rekod.filter(r => r.tarikh.startsWith(b)));
+      return {label: namaBulan(b), nilai, teks: papar(nilai), klik: () => tukarBulan(b), semasa: b === bulan};
+    }));
+    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan)), jumlah = tambah(bulanan);
+    for (const [bekas, medanRekod] of [['lapKategori', 'kategori'], ['lapBank', 'bank']]) {
+      const ikut = {};
+      for (const r of bulanan) ikut[r[medanRekod]] = (ikut[r[medanRekod]] || 0) + r.sen;
+      palang(bekas, Object.entries(ikut).sort((a, b) => b[1] - a[1]).map(([nama, nilai]) => (
+        {label: t(nama), nilai, teks: sorok ? papar(nilai) : `${papar(nilai)} · ${Math.round(nilai / jumlah * 100)}%`})), t('Tiada rekod'));
+    }
+  }
+
+  // ---------- Muat turun perbelanjaan bulanan mengikut susun atur templat Excel ----------
+  Object.assign(EN, {
+    'Excel bulan ini': 'This month (Excel)', 'Excel tahun': 'Excel for', 'Bulan': 'Month', 'KESIMPULAN': 'SUMMARY', 'JUM. PERBELANJAAN': 'TOTAL SPENDING',
+    'PERBELANJAAN': 'SPENDING', 'Amaun': 'Amount',
+  });
+  function helaianBulan(buku, bulan, namaHelaian) {
+    const rekodBulan = rekod.filter(r => r.tarikh.startsWith(bulan)).sort((a, b) => a.tarikh.localeCompare(b.tarikh));
+    const ws = buku.addWorksheet(namaHelaian), RM = '"RM"#,##0.00';
+    const garis = {style: 'thin'}, kotak = {top: garis, left: garis, bottom: garis, right: garis};
+    const sel = (baris, lajur, nilai, gaya = {}) => {
+      const c = ws.getCell(baris, lajur);
+      c.value = nilai;
+      Object.assign(c, {font: {name: 'Aptos Narrow', size: 16}, border: kotak}, gaya);
+      return c;
+    };
+    const tajuk = {font: {name: 'Aptos Narrow', size: 16, bold: true}, border: {}};
+    const kepala = {font: {name: 'Aptos Narrow', size: 16, bold: true, color: {argb: 'FFFFFFFF'}}, fill: {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF0F9ED5'}}};
+    const gayaJumlah = {font: {name: 'Aptos Narrow', size: 16, bold: true, color: {argb: 'FF3F3F3F'}}, fill: {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FFF2F2F2'}}, numFmt: RM};
+    ws.getColumn(1).width = 3;
+    for (let i = 0; i < 6; i++) [30, 22, 16, 15].forEach((lebar, j) => ws.getColumn(2 + i * 4 + j).width = lebar);
+
+    sel(2, 2, `${t('Bulan')} ${namaBulan(bulan)}`, {font: {name: 'Aptos Display', size: 18}, border: {}});
+    const kategori = [...new Set(rekodBulan.map(r => r.kategori))];
+    const barisJumlah = 6, mulaKategori = 7;
+    let baris = mulaKategori + kategori.length + 1;
+    sel(baris, 2, t('PERBELANJAAN'), tajuk);
+    baris += 2;
+
+    // Lima hari sebaris; kumpulan terakhir memuatkan baki hari dalam bulan, seperti templat
+    const hariTerakhir = +hariAkhir(bulan).slice(8);
+    const selJumlah = [], julat = [];
+    for (let k = 0; k < 6; k++) {
+      const mula = k * 5 + 1, akhir = k === 5 ? hariTerakhir : mula + 4;
+      const hari = Array.from({length: akhir - mula + 1}, (_, i) => `${bulan}-${String(mula + i).padStart(2, '0')}`);
+      const isi = hari.map(d => rekodBulan.filter(r => r.tarikh === d));
+      const tinggi = Math.max(8, ...isi.map(x => x.length));
+      hari.forEach((d, i) => {
+        const lajur = 2 + i * 4, mulaData = baris + 2, hujungData = baris + 1 + tinggi;
+        ws.mergeCells(baris, lajur, baris, lajur + 3);
+        sel(baris, lajur, new Date(d + 'T00:00:00Z'), {numFmt: 'mmmm d, yyyy', alignment: {horizontal: 'center'}});
+        ['Kenyataan', 'Kategori', 'Bank', 'Amaun'].forEach((nama, j) => sel(baris + 1, lajur + j, t(nama), kepala));
+        for (let n = 0; n < tinggi; n++) {
+          const r = isi[i][n];
+          // Teks pengguna disimpan sebagai rentetan, bukan formula
+          sel(mulaData + n, lajur, r ? r.nama + (KESAN[r.jenis] === 'tolak' ? '' : ` (${t(r.jenis)})`) : null);
+          sel(mulaData + n, lajur + 1, r ? t(r.kategori) : null);
+          sel(mulaData + n, lajur + 2, r ? t(r.bank) + (r.ke ? ` → ${t(r.ke)}` : '') : null);
+          sel(mulaData + n, lajur + 3, r ? r.sen / 100 : null, {numFmt: RM});
+        }
+        const huruf = c => ws.getColumn(c).letter;
+        for (let j = 0; j < 3; j++) sel(hujungData + 1, lajur + j, null, gayaJumlah);
+        sel(hujungData + 1, lajur + 3, {formula: `SUM(${huruf(lajur + 3)}${mulaData}:${huruf(lajur + 3)}${hujungData})`, result: tambah(isi[i]) / 100}, gayaJumlah);
+        selJumlah.push(`${huruf(lajur + 3)}${hujungData + 1}`);
+        julat.push([`$${huruf(lajur + 1)}$${mulaData}:$${huruf(lajur + 1)}$${hujungData}`, `$${huruf(lajur + 3)}$${mulaData}:$${huruf(lajur + 3)}$${hujungData}`]);
+      });
+      baris += tinggi + 4;
+    }
+
+    sel(4, 2, t('KESIMPULAN'), tajuk);
+    sel(5, 2, t('Kenyataan'), kepala);
+    sel(5, 3, t('Jumlah'), kepala);
+    sel(barisJumlah, 2, t('JUM. PERBELANJAAN'), gayaJumlah);
+    sel(barisJumlah, 3, {formula: `SUM(${selJumlah.join(',')})`, result: tambah(rekodBulan) / 100}, gayaJumlah);
+    kategori.forEach((nama, i) => {
+      const b = mulaKategori + i;
+      sel(b, 2, t(nama));
+      sel(b, 3, {formula: julat.map(([kat, amaun]) => `SUMIF(${kat},B${b},${amaun})`).join('+'), result: tambah(rekodBulan.filter(r => r.kategori === nama)) / 100}, {numFmt: RM});
+    });
+  }
+  // Satu bulan, atau satu tahun dengan satu sheet bagi setiap bulan
+  async function eksportPerbelanjaan(tahunan) {
+    try { await muat('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'); } catch { return gagalMuat(); }
+    const tahun = bulan.slice(0, 4), buku = new ExcelJS.Workbook();
+    if (tahunan) {
+      for (let m = 1; m <= 12; m++) {
+        const b = `${tahun}-${String(m).padStart(2, '0')}`;
+        helaianBulan(buku, b, format(b + '-01', {month: 'long'}));
+      }
+    } else helaianBulan(buku, bulan, 'Sheet 1');
+    muatTurun(new Blob([await buku.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `DuitKu_Perbelanjaan_${tahunan ? tahun : bulan}.xlsx`);
+  }
+  $('eksportBulan').onclick = () => eksportPerbelanjaan(false);
+  $('eksportTahun').onclick = () => eksportPerbelanjaan(true);
+
+  // ---------- Statistik laporan ----------
+  function lukisStatistik() {
+    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan)), jumlah = tambah(bulanan);
+    const papar = v => sorok ? 'RM ••••' : 'RM ' + rm(v);
+    // Bulan semasa dikira sehingga hari ini sahaja, dan dibandingkan dengan tempoh yang sama bulan lalu
+    const hariDikira = bulan === BULAN_INI ? +HARI_INI.slice(8) : +hariAkhir(bulan).slice(8);
+    const n = nomborBulan(bulan + '-01') - 2;
+    const lalu = `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`;
+    const rekodLalu = rekod.filter(r => r.tarikh.startsWith(lalu) && (bulan !== BULAN_INI || +r.tarikh.slice(8) <= hariDikira));
+    const beza = jumlah - tambah(rekodLalu);
+    const harian = Array.from({length: hariDikira}, (_, i) => {
+      const tarikh = `${bulan}-${String(i + 1).padStart(2, '0')}`;
+      return {tarikh, nilai: tambah(bulanan.filter(r => r.tarikh === tarikh))};
+    });
+    const pendek = tarikh => format(tarikh, {day: 'numeric', month: 'short'});
+    const terbesar = bulanan.reduce((a, r) => !a || r.sen > a.sen ? r : a, null);
+    const puncak = harian.reduce((a, h) => h.nilai > a.nilai ? h : a, harian[0]);
+    const ikut = {};
+    for (const r of bulanan) ikut[r.kategori] = (ikut[r.kategori] || 0) + r.sen;
+    const teratas = Object.entries(ikut).sort((a, b) => b[1] - a[1])[0];
+    const kotak = (tajuk, nilai, nota) => {
+      const k = el('section');
+      k.append(el('small', '', t(tajuk)), el('b', 'num', nilai), el('small', '', nota));
+      return k;
+    };
+    $('statistik').replaceChildren(
+      kotak('Purata sehari', papar(Math.round(jumlah / hariDikira)), `${hariDikira} ${t('hari')}`),
+      kotak('Berbanding bulan lalu', rekodLalu.length ? (beza >= 0 ? '▲ ' : '▼ ') + papar(Math.abs(beza)) : '—',
+        rekodLalu.length ? `${t(beza >= 0 ? 'lebih daripada' : 'kurang daripada')} ${bulan === BULAN_INI ? `1–${format(`${lalu}-${String(Math.min(hariDikira, +hariAkhir(lalu).slice(8))).padStart(2, '0')}`, {day: 'numeric', month: 'short'})}` : namaBulan(lalu)}` : t('Tiada rekod')),
+      kotak('Belanja terbesar', terbesar ? papar(terbesar.sen) : '—', terbesar?.nama || t('Tiada rekod')),
+      kotak('Hari paling tinggi', puncak.nilai ? pendek(puncak.tarikh) : '—', puncak.nilai ? papar(puncak.nilai) : t('Tiada rekod')),
+      kotak('Kategori teratas', teratas ? t(teratas[0]) : '—', teratas && !sorok ? `${Math.round(teratas[1] / jumlah * 100)}%` : ''),
+      kotak('Hari tanpa belanja', String(harian.filter(h => !h.nilai).length), `${t('daripada')} ${hariDikira} ${t('hari')}`),
+    );
+    // Carta harian: ketik palang untuk lihat angkanya
+    const maks = Math.max(1, puncak.nilai);
+    const teks = h => `${pendek(h.tarikh)} · ${papar(h.nilai)}`;
+    $('harianTeks').textContent = puncak.nilai ? teks(puncak) : t('Tiada rekod');
+    $('lapHarian').replaceChildren(...harian.map(h => {
+      const b = el('button'), isi = el('i');
+      isi.style.height = sorok || !h.nilai ? '0' : Math.max(3, h.nilai / maks * 100) + '%';
+      b.append(isi);
+      b.title = teks(h);
+      b.setAttribute('aria-label', teks(h));
+      b.onclick = b.onmouseenter = b.onfocus = () => $('harianTeks').textContent = teks(h);
+      return b;
+    }));
+    $('paksiHarian').replaceChildren(el('span', '', pendek(harian[0].tarikh)), el('span', '', pendek(harian[harian.length - 1].tarikh)));
+  }
+
+  // ---------- Modul Penyelenggaraan ----------
+  Object.assign(EN, {
+    'Kembali': 'Back', 'Penyelenggaraan': 'Settings', 'Baki awal': 'Opening balance', 'Baki awal (RM)': 'Opening balance (RM)', 'Tambah': 'Add', 'Ubah': 'Edit',
+    'Nama': 'Name', 'Kesan pada bank': 'Effect on bank', 'Tolak daripada bank': 'Deducts from bank', 'Tambah kepada bank': 'Adds to bank', 'Pindah antara bank': 'Moves between banks',
+    'Masukkan nama yang belum digunakan.': 'Enter a name that is not already used.', 'Tidak boleh dipadam': 'Cannot be deleted',
+    'Masih digunakan oleh rekod atau komitmen.': 'Still used by records or commitments.', 'Sekurang-kurangnya satu diperlukan.': 'At least one is required.',
+    'Padam?': 'Delete?', 'Disimpan': 'Saved', 'Dipadam': 'Deleted',
+  });
+  const NAMA_KESAN = {tolak: 'Tolak daripada bank', tambah: 'Tambah kepada bank', pindah: 'Pindah antara bank'};
+  const digunakan = (jenisSenarai, nama) => jenisSenarai === 'kategori' ? [...rekod, ...komitmen].some(x => x.kategori === nama)
+    : jenisSenarai === 'bank' ? [...rekod, ...komitmen].some(x => x.bank === nama || x.ke === nama)
+    : [...rekod, ...komitmen].some(x => x.jenis === nama);
+  const namaSemua = jenisSenarai => jenisSenarai === 'kategori' ? KATEGORI : Object.keys(jenisSenarai === 'bank' ? AWAL : KESAN);
+
+  // Pilihan dalam borang belanja dibina semula daripada senarai semasa
+  function isiChips() {
+    for (const [id, senarai] of [['kategori', KATEGORI], ['bank', Object.keys(AWAL)], ['ke', Object.keys(AWAL)], ['jenis', Object.keys(KESAN)]]) {
+      const dipilih = $(id).querySelector('[aria-pressed="true"]')?.dataset.v;
+      $(id).replaceChildren(...senarai.map(nama => {
+        const b = el('button', '', t(nama));
+        b.dataset.v = nama;
+        return b;
+      }));
+      tekan(id, senarai.includes(dipilih) ? dipilih : senarai[0]);
+      const baru = el('button', 'baru', '+');
+      baru.setAttribute('aria-label', t('Tambah'));
+      baru.dataset.baru = id === 'ke' ? 'bank' : id;
+      $(id).append(baru);
+    }
+  }
+
+  // Tukar nama turut mengemas kini rekod dan komitmen yang menggunakannya
+  function tukarNama(jenisSenarai, lama, baru) {
+    const medanRekod = jenisSenarai === 'bank' ? ['bank', 'ke'] : [jenisSenarai];
+    for (const x of [...rekod, ...komitmen]) for (const m of medanRekod) if (x[m] === lama) x[m] = baru;
+    const susunSemula = objek => Object.fromEntries(Object.entries(objek).map(([k, v]) => [k === lama ? baru : k, v]));
+    if (jenisSenarai === 'kategori') KATEGORI = KATEGORI.map(k => k === lama ? baru : k);
+    else if (jenisSenarai === 'bank') AWAL = susunSemula(AWAL);
+    else KESAN = susunSemula(KESAN);
+  }
+
+  async function borangTetapan(jenisSenarai, lama = null) {
+    const bank = jenisSenarai === 'bank', jenisBaru = jenisSenarai === 'jenis' && !lama;
+    const hasil = await dialog({
+      title: `${t(lama ? 'Ubah' : 'Tambah')} – ${t({kategori: 'Kategori', bank: 'Bank', jenis: 'Jenis'}[jenisSenarai])}`,
+      html: medan('Nama', '<input class="field" id="tNama" maxlength="30">')
+        + (bank ? medan('Baki awal (RM)', '<input class="field" id="tAwal" type="number" inputmode="decimal" step="0.01">') : '')
+        + (jenisBaru ? medan('Kesan pada bank', `<select class="field" id="tKesan">${Object.entries(NAMA_KESAN).map(([k, v]) => `<option value="${k}">${t(v)}</option>`).join('')}</select>`) : ''),
+      didOpen: () => {
+        $('tNama').value = lama || '';
+        if (bank) $('tAwal').value = ((AWAL[lama] || 0) / 100).toFixed(2);
+      },
+      preConfirm: () => {
+        const nama = $('tNama').value.trim();
+        const wujud = namaSemua(jenisSenarai).some(x => x !== lama && (x.toLowerCase() === nama.toLowerCase() || t(x).toLowerCase() === nama.toLowerCase()));
+        if (!nama || wujud || nama in {}) return Swal.showValidationMessage(t('Masukkan nama yang belum digunakan.'));
+        return {nama, awal: bank ? Math.round($('tAwal').value * 100) : 0, kesan: jenisBaru ? $('tKesan').value : null};
+      },
+      showCancelButton: true, confirmButtonText: t('Simpan'), cancelButtonText: t('Batal'),
+    });
+    if (!hasil.isConfirmed) return;
+    const {nama, awal, kesan} = hasil.value;
+    if (lama && lama !== nama) tukarNama(jenisSenarai, lama, nama);
+    if (jenisSenarai === 'kategori' && !lama) KATEGORI.push(nama);
+    if (bank) AWAL[nama] = awal;
+    if (jenisBaru) KESAN[nama] = kesan;
+    lukis();
+    toast(t('Disimpan'));
+    return nama;
+  }
+
+  async function padamTetapan(jenisSenarai, nama) {
+    const sebab = digunakan(jenisSenarai, nama) ? 'Masih digunakan oleh rekod atau komitmen.' : namaSemua(jenisSenarai).length < 2 ? 'Sekurang-kurangnya satu diperlukan.' : null;
+    if (sebab) return dialog({icon: 'info', title: t('Tidak boleh dipadam'), text: t(sebab)});
+    const jawab = await dialog({icon: 'warning', title: t('Padam?'), text: t(nama), showCancelButton: true, confirmButtonText: t('Ya, padam'), cancelButtonText: t('Batal')});
+    if (!jawab.isConfirmed) return;
+    if (jenisSenarai === 'kategori') KATEGORI = KATEGORI.filter(k => k !== nama);
+    else delete (jenisSenarai === 'bank' ? AWAL : KESAN)[nama];
+    lukis();
+    toast(t('Dipadam'));
+  }
+
+  function lukisTetapan() {
+    for (const [jenisSenarai, bekas] of [['kategori', 'tKategori'], ['bank', 'tBank'], ['jenis', 'tJenis']]) {
+      $(bekas).replaceChildren(...namaSemua(jenisSenarai).map(nama => {
+        const baris = el('div', 'tetapan'), info = el('div', 'info'), ubah = el('button', '', '✎'), buang = el('button', '', '🗑');
+        info.append(el('b', '', t(nama)));
+        if (jenisSenarai === 'bank') info.append(el('small', '', `${t('Baki awal')}: RM ${sorok ? '••••' : rm(AWAL[nama])}`));
+        if (jenisSenarai === 'jenis') info.append(el('small', '', t(NAMA_KESAN[KESAN[nama]])));
+        ubah.setAttribute('aria-label', `${t('Ubah')} ${t(nama)}`);
+        buang.setAttribute('aria-label', `${t('Padam')} ${t(nama)}`);
+        ubah.onclick = () => borangTetapan(jenisSenarai, nama);
+        buang.onclick = () => padamTetapan(jenisSenarai, nama);
+        baris.append(info, ubah, buang);
+        return baris;
+      }));
+    }
+  }
+  document.querySelectorAll('.lipat').forEach(d => {
+    const kunci = 'duitku-lipat-' + d.dataset.seksyen;
+    d.open = localStorage.getItem(kunci) !== '1';
+    d.addEventListener('toggle', () => localStorage.setItem(kunci, d.open ? '0' : '1'));
+  });
+  document.querySelectorAll('[data-tambah]').forEach(b => b.onclick = () => borangTetapan(b.dataset.tambah));
+
+  function halaman(nama) {
+    if (document.body.classList.contains('adding')) tutupBorang();
+    document.querySelector('.bulan').hidden = nama === 'Tetapan';
+    $('amaranBulan').hidden = nama === 'Tetapan' || bulan === BULAN_INI;
+    for (const h of ['Utama', 'Komitmen', 'Tuntutan', 'Laporan', 'Tetapan']) {
+      $('halaman' + h).hidden = h !== nama;
+      $('nav' + h).classList.toggle('on', h === nama);
+    }
+    $('keAtas').parentElement.scrollTop = 0;
+  }
+  const kawasan = $('keAtas').parentElement;
+  kawasan.addEventListener('scroll', () => $('keAtas').hidden = kawasan.scrollTop < 200);
+  $('keAtas').onclick = () => kawasan.scrollTo({top: 0, behavior: 'smooth'});
+  $('navUtama').onclick = () => halaman('Utama');
+  $('navKomitmen').onclick = $('peringatan').onclick = () => halaman('Komitmen');
+  $('navLaporan').onclick = () => halaman('Laporan');
+  $('navTuntutan').onclick = () => halaman('Tuntutan');
+  $('navTetapan').onclick = () => halaman('Tetapan');
+  $('kembali').onclick = () => halaman('Utama');
+  $('buka').onclick = () => bukaBorang();
+  $('tutup').onclick = tutupBorang;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !Swal.isVisible() && document.body.classList.contains('adding')) tutupBorang();
+  });
+  $('simpan').onclick = () => simpan(true);
+  $('lagi').onclick = () => simpan(false);
+  document.querySelectorAll('.soon').forEach(b => b.onclick = () => toast(t('Belum dibina dalam lakaran ini'), 'info'));
+  $('bahasa').onclick = () => {
+    bahasa = bahasa === 'en' ? 'ms' : 'en';
+    localStorage.setItem('duitku-bahasa', bahasa);
+    terjemah();
+    segarResit();
+    lukis();
+  };
+
+  terjemah();
+  segarResit();
+  lukis();
+  pasangLogMasuk();
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

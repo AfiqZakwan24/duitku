@@ -1,0 +1,27 @@
+// Rangkaian dahulu, cache sebagai sandaran bila tiada internet.
+const CACHE = 'duitku-lakaran-v3';
+const FAIL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'drive.js', 'https://cdn.jsdelivr.net/npm/sweetalert2@11'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FAIL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())
+));
+
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  // Hanya fail aplikasi dan pustaka dicache, bukan jawapan Google yang mengandungi maklumat akaun
+  const url = new URL(e.request.url);
+  if (url.origin !== location.origin && url.hostname !== 'cdn.jsdelivr.net') return;
+  e.respondWith(
+    fetch(e.request)
+      .then(res => {
+        const salinan = res.clone();
+        if (res.ok) caches.open(CACHE).then(c => c.put(e.request, salinan));
+        return res;
+      })
+      .catch(() => caches.match(e.request))
+  );
+});
