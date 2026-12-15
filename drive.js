@@ -72,13 +72,14 @@ const muatTurunResit = async id => (await api(`${API}/${id}?alt=media`)).blob();
 // ---------- Bentuk data ----------
 const tanpaFail = ({fail: _, ...r}) => r;
 const namaData = b => b + '.json';
-const isiTetapan = () => JSON.stringify({kategori: KATEGORI, tidakAktif: TIDAK_AKTIF, kesan: KESAN, awal: AWAL, komitmen});
+const isiTetapan = () => JSON.stringify({kategori: KATEGORI, tidakAktif: TIDAK_AKTIF, kesan: KESAN, awal: AWAL, bankKategori: BANK_KATEGORI, komitmen});
 const isiBulan = b => JSON.stringify({rekod: rekod.filter(r => r.tarikh.startsWith(b)).map(tanpaFail)});
 function pasangTetapan(d) {
   KATEGORI = d.kategori;
   TIDAK_AKTIF = d.tidakAktif || [];
   KESAN = d.kesan;
   AWAL = d.awal;
+  BANK_KATEGORI = d.bankKategori || {};
   komitmen = d.komitmen;
 }
 
