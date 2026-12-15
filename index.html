@@ -110,6 +110,9 @@
   .tetapan.mati .info{opacity:.45}
   .tetapan button.suis{width:auto;padding:0 10px;font-size:12px;color:var(--muted)}
   .tetapan button.suis[aria-pressed="true"]{color:var(--green);border-color:#4dffb066}
+  .kedai{margin-top:8px}
+  .lokasi{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .lokasi button,.lokasi a{min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--cyan);text-decoration:none}
   .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
   .tajuk-senarai{margin:18px 4px 0}
   .day{display:flex;justify-content:space-between;margin:20px 4px 8px;font-size:12px;color:var(--muted)}
@@ -291,6 +294,14 @@
     <div class="top"><button class="ghost" id="tutup">✕ Tutup</button><div class="brand" id="tajukBorang"></div><button class="ghost buang" id="buang" hidden>Padam rekod</button></div>
     <div class="amount" id="kotakAmaun" tabindex="0" aria-label="Amaun, taip nombor"><span class="label">RM</span> <span class="num" id="amaun">0.00</span></div>
     <input class="field" id="kenyataan" maxlength="80" placeholder="Kenyataan, cth. Sarapan Pagi" aria-label="Kenyataan">
+    <input class="field kedai" id="kedai" list="senaraiKedai" maxlength="80" placeholder="Kedai / Lokasi (pilihan)" aria-label="Kedai / Lokasi">
+    <datalist id="senaraiKedai"></datalist>
+    <div class="lokasi">
+      <button type="button" id="lokasiSemasa">📍 Guna lokasi semasa</button>
+      <a id="cariMaps" target="_blank" rel="noopener" hidden>Cari di Maps</a>
+      <a id="titikMaps" target="_blank" rel="noopener" hidden></a>
+      <button type="button" id="buangTitik" aria-label="Buang lokasi" hidden>✕</button>
+    </div>
     <div class="label" style="margin-top:8px">Tarikh</div>
     <input class="field" type="date" id="tarikh" aria-label="Tarikh">
     <div class="label" style="margin-top:8px">Kategori</div>
@@ -341,7 +352,8 @@
     'Padam rekod?': 'Delete record?', 'Ya, padam': 'Yes, delete', 'Batal': 'Cancel', 'Rekod dipadam': 'Record deleted',
     'Belum lengkap': 'Incomplete', 'Masukkan amaun.': 'Enter an amount.', 'Masukkan kenyataan.': 'Enter a description.',
     'Bank sama': 'Same bank', 'Pilih bank penerima yang berbeza.': 'Choose a different receiving bank.',
-    'Belanja disimpan': 'Expense saved', 'Gambar sedang diproses. Cuba sebentar lagi.': 'The image is still processing. Try again in a moment.', 'Pengurusan kewangan peribadi': 'Personal finance manager', 'Log masuk dengan Google': 'Sign in with Google',
+    'Belanja disimpan': 'Expense saved', 'Kedai / Lokasi (pilihan)': 'Shop / Location (optional)', 'Kedai / Lokasi': 'Shop / Location', '📍 Guna lokasi semasa': '📍 Use current location', 'Cari di Maps': 'Search in Maps', 'Buang lokasi': 'Remove location', 'Lihat di Maps': 'View in Maps', 'Kedai': 'Shop',
+    'Lokasi tidak dapat diperoleh. Benarkan akses lokasi dan cuba lagi.': 'Could not get your location. Allow location access and try again.', 'Gambar sedang diproses. Cuba sebentar lagi.': 'The image is still processing. Try again in a moment.', 'Pengurusan kewangan peribadi': 'Personal finance manager', 'Log masuk dengan Google': 'Sign in with Google',
     'Hanya akaun Gmail. Data anda disimpan dalam Google Drive anda sendiri.': 'Gmail accounts only. Your data is stored in your own Google Drive.',
     'Hidupkan Pengesahan 2 Langkah pada akaun Google anda untuk keselamatan.': 'Turn on 2-Step Verification on your Google account for security.',
     'Lakaran: rekod belum disimpan ke Google Drive.': 'Mockup: records are not yet saved to Google Drive.', 'Log masuk sebagai': 'Signed in as', 'Log keluar': 'Sign out', 'Log keluar?': 'Sign out?',
@@ -426,6 +438,7 @@
 
   function lukis() {
     jadualSimpan();
+    $('senaraiKedai').replaceChildren(...[...new Set(rekod.map(r => r.kedai).filter(Boolean))].map(k => Object.assign(document.createElement('option'), {value: k})));
     isiChips();
     lukisTetapan();
     lukisKomitmen();
@@ -476,13 +489,37 @@
       for (const r of kumpulan) {
         const baris = el('button', 'row');
         const info = el('div', 'info');
-        info.append(el('b', '', r.nama), el('small', '', keterangan(r) + (r.resit ? ' · 📎' : '') + (r.catatan ? ` · 📝 ${r.catatan}` : '')));
+        info.append(el('b', '', r.nama), el('small', '', keterangan(r) + (r.kedai || r.koordinat ? ` · 📍 ${r.kedai || ''}` : '') + (r.resit ? ' · 📎' : '') + (r.catatan ? ` · 📝 ${r.catatan}` : '')));
         baris.append(el('div', 'dot'), info, el('div', 'num', rm(r.sen)));
         baris.onclick = () => bukaBorang(r);
         senarai.append(baris);
       }
     }
   }
+
+  // Lokasi kedai: hanya dihantar ke Google bila pengguna sendiri membuka Maps
+  let koordinat = '', permintaanLokasi = 0;
+  const pautanMaps = carian => 'https://www.google.com/maps/search/?' + new URLSearchParams({api: 1, query: carian});
+  function segarLokasi() {
+    const kedai = $('kedai').value.trim();
+    $('cariMaps').hidden = !kedai;
+    $('cariMaps').href = pautanMaps(kedai);
+    $('titikMaps').hidden = $('buangTitik').hidden = !koordinat;
+    $('titikMaps').href = pautanMaps(koordinat);
+    $('titikMaps').textContent = `${t('Lihat di Maps')} (${koordinat})`;
+  }
+  $('kedai').oninput = segarLokasi;
+  $('buangTitik').onclick = () => { koordinat = ''; segarLokasi(); };
+  $('lokasiSemasa').onclick = () => {
+    const nombor = ++permintaanLokasi;
+    const gagal = () => dialog({icon: 'info', title: t('Lokasi tidak dapat diperoleh. Benarkan akses lokasi dan cuba lagi.')});
+    if (!navigator.geolocation) return gagal();
+    navigator.geolocation.getCurrentPosition(p => {
+      if (nombor !== permintaanLokasi) return;  // borang sudah ditutup atau dikosongkan
+      koordinat = `${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;
+      segarLokasi();
+    }, () => { if (nombor === permintaanLokasi) gagal(); }, {enableHighAccuracy: true, timeout: 10000});
+  };
 
   // Borang tambah dan kemaskini
   let sen = 0, edit = null;
@@ -493,7 +530,7 @@
     $('kotakKe').hidden = !pindah;
     $('labelBank').textContent = t(pindah ? 'Daripada bank' : 'Bank');
   }
-  function kosongkan() { sen = 0; lampiran = null; $('amaun').textContent = '0.00'; $('kenyataan').value = ''; segarResit(); }
+  function kosongkan() { sen = 0; lampiran = null; koordinat = ''; permintaanLokasi++; $('kedai').value = ''; segarLokasi(); $('amaun').textContent = '0.00'; $('kenyataan').value = ''; segarResit(); }
 
   function bukaBorang(r = null) {
     edit = r;
@@ -511,6 +548,9 @@
       sen = r.sen;
       $('amaun').textContent = rm(sen);
       $('kenyataan').value = r.nama;
+      $('kedai').value = r.kedai || '';
+      koordinat = r.koordinat || '';
+      segarLokasi();
     }
     $('tajukBorang').textContent = t(r ? 'KEMASKINI' : 'TAMBAH BELANJA');
     $('buang').hidden = !r;
@@ -532,6 +572,7 @@
     if (bank === ke) return amaran('Bank sama', 'Pilih bank penerima yang berbeza.');
     const baharu = contoh(tarikh, nama, pilihan('kategori'), bank, sen, jenis, ke);
     if (lampiran) Object.assign(baharu, {fail: lampiran, resit: lampiran.name, resitId: null});
+    Object.assign(baharu, {kedai: $('kedai').value.trim(), koordinat});
     const dikemas = !!edit;
     if (edit) rekod[rekod.indexOf(edit)] = {...edit, ...baharu};
     else rekod.unshift(baharu);
@@ -886,18 +927,18 @@
   $('eksportExcel').onclick = async () => {
     try { await muat('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'); } catch { return gagalMuat(); }
     const pilih = senaraiTuntutan(), buku = new ExcelJS.Workbook(), helaian = buku.addWorksheet(t('Tuntutan'));
-    helaian.columns = [6, 14, 36, 14, 14, 14, 48].map(width => ({width}));
+    helaian.columns = [6, 14, 36, 24, 14, 14, 14, 48].map(width => ({width}));
     helaian.addRow([`DuitKu – ${t('Tuntutan')}: ${t(katTuntutan)}, ${namaBulan(bulan)}`]).font = {bold: true, size: 14};
     helaian.addRow([]);
-    helaian.addRow(['No.', t('Tarikh'), t('Kenyataan'), t('Bank'), t('Jenis'), t('Amaun (RM)'), t('Resit')]).font = {bold: true};
+    helaian.addRow(['No.', t('Tarikh'), t('Kenyataan'), t('Kedai'), t('Bank'), t('Jenis'), t('Amaun (RM)'), t('Resit')]).font = {bold: true};
     let nombor = 0;
     pilih.forEach((r, i) => {
       // Teks pengguna disimpan sebagai rentetan, bukan formula
-      helaian.addRow([++nombor, r.tarikh, r.nama, t(r.bank), t(r.jenis), r.sen / 100, r.resit ? namaResit(r, i) : t('Tiada resit')]);
+      helaian.addRow([++nombor, r.tarikh, r.nama, r.kedai || '', t(r.bank), t(r.jenis), r.sen / 100, r.resit ? namaResit(r, i) : t('Tiada resit')]);
     });
     const akhir = helaian.rowCount;
-    helaian.addRow(['', '', '', '', t('Jumlah'), {formula: `SUM(F4:F${akhir})`, result: tambah(pilih) / 100}]).font = {bold: true};
-    helaian.getColumn(6).numFmt = '#,##0.00';
+    helaian.addRow(['', '', '', '', '', t('Jumlah'), {formula: `SUM(G4:G${akhir})`, result: tambah(pilih) / 100}]).font = {bold: true};
+    helaian.getColumn(7).numFmt = '#,##0.00';
     muatTurun(new Blob([await buku.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), namaFail('xlsx'));
   };
   $('eksportZip').onclick = async () => {
@@ -989,7 +1030,7 @@
         for (let n = 0; n < tinggi; n++) {
           const r = isi[i][n];
           // Teks pengguna disimpan sebagai rentetan, bukan formula
-          sel(mulaData + n, lajur, r ? r.nama + (KESAN[r.jenis] === 'tolak' ? '' : ` (${t(r.jenis)})`) : null);
+          sel(mulaData + n, lajur, r ? r.nama + (r.kedai ? ` @ ${r.kedai}` : '') + (KESAN[r.jenis] === 'tolak' ? '' : ` (${t(r.jenis)})`) : null);
           sel(mulaData + n, lajur + 1, r ? t(r.kategori) : null);
           sel(mulaData + n, lajur + 2, r ? t(r.bank) + (r.ke ? ` → ${t(r.ke)}` : '') : null);
           sel(mulaData + n, lajur + 3, r ? r.sen / 100 : null, {numFmt: RM});
@@ -1239,6 +1280,7 @@
     localStorage.setItem('duitku-bahasa', bahasa);
     terjemah();
     segarResit();
+    segarLokasi();
     lukis();
   };
 
