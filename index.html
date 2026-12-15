@@ -690,7 +690,7 @@
       const status = rekodBayar ? 'Selesai' : akhir < HARI_INI ? 'Lewat' : 'Belum';
       const kad = el('div', 'kom ' + status.toLowerCase());
       const butiran = el('button', 'butiran'), info = el('div', 'info');
-      info.append(el('b', '', x.nama), el('small', '', `${format(akhir, {day: 'numeric', month: 'short'})} · ${kekerapan(x)} · ${t(x.bank)}`));
+      info.append(el('b', '', x.nama), el('small', '', `${format(akhir, {day: 'numeric', month: 'short'})} · ${kekerapan(x)} · ${t(x.bank)}${x.ke ? ' → ' + t(x.ke) : ''}`));
       butiran.append(info, el('div', 'num', 'RM ' + rm(rekodBayar ? rekodBayar.sen : x.sen)));
       butiran.onclick = () => borangKomitmen(x);
       const tindakan = el('button', 'tindakan', t(rekodBayar ? 'Batal selesai' : 'Tanda selesai'));
@@ -745,8 +745,9 @@
         + medan('Selang bulan (untuk Lain-lain)', '<input class="field" id="kSelang" type="number" min="1" max="60">')
         + medan('Tarikh akhir pertama', '<input class="field" id="kMula" type="date">')
         + medan('Kategori', opsyen('kKategori', kategoriPilihan(x?.kategori)))
-        + medan('Bank', opsyen('kBank', nilaiChips('bank')))
-        + medan('Jenis', opsyen('kJenis', Object.keys(KESAN).filter(j => KESAN[j] !== 'pindah'))),
+        + medan('Jenis', opsyen('kJenis', Object.keys(KESAN)))
+        + `<div id="kLabelBank">${medan('Bank', opsyen('kBank', nilaiChips('bank')))}</div>`
+        + `<div id="kKotakKe">${medan('Ke bank', opsyen('kKe', nilaiChips('bank')))}</div>`,
       didOpen: () => {
         // Nilai pengguna diisi melalui .value, bukan dimasukkan ke dalam HTML
         $('kNama').value = x?.nama || '';
@@ -757,13 +758,24 @@
         $('kKategori').value = x?.kategori || kategoriPilihan()[0];
         $('kBank').value = x?.bank || Object.keys(AWAL)[0];
         if (x) $('kJenis').value = x.jenis;
+        const bank = Object.keys(AWAL);
+        $('kKe').value = x?.ke || bank.find(b => b !== $('kBank').value) || bank[0];
+        const segarKe = () => {
+          const pindah = KESAN[$('kJenis').value] === 'pindah';
+          $('kKotakKe').hidden = !pindah;
+          $('kLabelBank').firstElementChild.firstElementChild.textContent = t(pindah ? 'Daripada bank' : 'Bank');
+        };
+        $('kJenis').onchange = segarKe;
+        segarKe();
       },
       preConfirm: () => {
         const nama = $('kNama').value.trim(), sen = Math.round($('kAmaun').value * 100), jenisKekerapan = $('kKekerapan').value;
         const selang = jenisKekerapan === 'Bulanan' ? 1 : jenisKekerapan === 'Tahunan' ? 12 : +$('kSelang').value;
         if (!nama || !(sen > 0) || !$('kMula').value) return Swal.showValidationMessage(t('Masukkan nama dan amaun.'));
         if (!Number.isInteger(selang) || selang < 1 || selang > 60) return Swal.showValidationMessage(t('Selang bulan mestilah 1 hingga 60.'));
-        return {nama, sen, selang, mula: $('kMula').value, kategori: $('kKategori').value, bank: $('kBank').value, jenis: $('kJenis').value};
+        const jenis = $('kJenis').value, ke = KESAN[jenis] === 'pindah' ? $('kKe').value : null;
+        if (ke && ke === $('kBank').value) return Swal.showValidationMessage(t('Pilih bank penerima yang berbeza.'));
+        return {nama, sen, selang, mula: $('kMula').value, kategori: $('kKategori').value, bank: $('kBank').value, jenis, ke};
       },
       showCancelButton: true, confirmButtonText: t('Simpan'), cancelButtonText: t('Batal'),
       showDenyButton: !!x, denyButtonText: t('Padam'),
@@ -809,7 +821,7 @@
     });
     if (!hasil.isConfirmed || bayaran(x, tempoh)) return;  // tidak boleh direkod dua kali
     const {sen, tarikh, resit, fail, catatan} = hasil.value;
-    rekod.unshift({...contoh(tarikh, x.nama, x.kategori, x.bank, sen, x.jenis), komitmenId: x.id, tempoh, resit, fail, catatan});
+    rekod.unshift({...contoh(tarikh, x.nama, x.kategori, x.bank, sen, x.jenis, KESAN[x.jenis] === 'pindah' ? x.ke : null), komitmenId: x.id, tempoh, resit, fail, catatan});
     lukis();
     toast(t('Direkodkan sebagai perbelanjaan'));
   }
