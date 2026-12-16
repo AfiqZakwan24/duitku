@@ -116,6 +116,18 @@
   .lokasi button,.lokasi a{min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--cyan);text-decoration:none}
   .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
   .tajuk-senarai{margin:18px 4px 0}
+  .tapis{margin:6px 0 10px;border:1px solid var(--line);border-radius:14px;padding:0 12px}
+  .tapis summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer;list-style:none;font-size:13px;color:var(--muted)}
+  .tapis summary::-webkit-details-marker{display:none}
+  .tapis summary::after{content:"+";font-size:20px;color:var(--cyan)}
+  .tapis[open] summary::after{content:"−"}
+  .tapis.aktif{border-color:var(--cyan)}
+  .tapis.aktif summary{color:var(--cyan)}
+  .tapis-isi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tapis-isi > div{min-width:0}
+  .tapis-isi .tarikh-bungkus{margin-top:4px}
+  .tapis > button{display:block;margin-left:auto;min-height:40px;font-size:12px}
+  .tapis > button[hidden]{display:none}
   .day{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;margin:8px 4px 4px;font-size:12px;color:var(--muted);cursor:pointer;list-style:none}
   .day::-webkit-details-marker{display:none}
   .day .num{margin-left:auto}
@@ -243,6 +255,16 @@
     <div class="amaran" id="amaranBulan" hidden><span></span><button id="bulanIni">Kembali ke bulan ini</button></div>
     <div id="halamanUtama">
     <button class="peringatan" id="peringatan" hidden></button>
+    <details class="tapis" id="tapis">
+      <summary><span id="tajukTapis"></span></summary>
+      <div class="tapis-isi">
+        <div><span class="label" data-t="Kategori"></span><select class="field" id="fKategori"></select></div>
+        <div><span class="label" data-t="Bank"></span><select class="field" id="fBank"></select></div>
+        <div><span class="label" data-t="Dari tarikh"></span><input class="field" type="date" id="fDari" aria-label="Dari tarikh"></div>
+        <div><span class="label" data-t="Hingga tarikh"></span><input class="field" type="date" id="fHingga" aria-label="Hingga tarikh"></div>
+      </div>
+      <button class="ghost" id="fKosong" data-t="Kosongkan tapisan"></button>
+    </details>
     <div class="card">
       <div class="label">Perbelanjaan bulan ini</div>
       <div class="baki num" id="belanja"></div>
@@ -519,7 +541,8 @@
     $('eksportTahun').textContent = `⬇ ${t('Excel tahun')} ${bulan.slice(0, 4)}`;
     $('eksportTahun').disabled = !rekod.some(r => r.tarikh.startsWith(bulan.slice(0, 4)));
     $('eksportBulan').disabled = !rekod.some(r => r.tarikh.startsWith(bulan));
-    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan)).sort((a, b) => b.tarikh.localeCompare(a.tarikh));
+    const ditapis = segarTapis();
+    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan) && padanTapis(r)).sort((a, b) => b.tarikh.localeCompare(a.tarikh));
     const ikut = {};
     for (const r of bulanan) ikut[r.kategori] = (ikut[r.kategori] || 0) + r.sen;
     const jumlah = Object.values(ikut).reduce((a, v) => a + v, 0);
@@ -529,7 +552,7 @@
     $('pilihBulan').value = bulan;
     $('amaranBulan').hidden = bulan === BULAN_INI || !$('halamanTetapan').hidden;
     $('amaranBulan').firstElementChild.textContent = `${t(bulan > BULAN_INI ? 'Anda sedang melihat' : 'Anda sedang mengemas kini')} ${namaBulan(bulan)}`;
-    document.querySelector('.card .label').textContent = t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
+    document.querySelector('.card .label').textContent = ditapis ? `${t('Perbelanjaan')} (${t('ditapis')})` : t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
     $('belanja').textContent = papar(jumlah);
     $('sorok').textContent = $('sorokLaporan').textContent = t(sorok ? '👁 Tunjuk jumlah' : '🙈 Sembunyi jumlah');
     $('ikutKategori').replaceChildren(...Object.entries(ikut).sort((a, b) => b[1] - a[1]).map(([nama, v]) => {
@@ -548,8 +571,8 @@
 
     const senarai = $('senarai');
     senarai.replaceChildren();
-    if (bulanan.length) senarai.append(el('div', 'label tajuk-senarai', `${t('Semua perbelanjaan')} · ${bulanan.length} ${t('rekod')}`));
-    if (!bulanan.length) senarai.append(el('div', 'kosong', t('Tiada rekod')));
+    if (bulanan.length) senarai.append(el('div', 'label tajuk-senarai', `${t(ditapis ? 'Hasil tapisan' : 'Semua perbelanjaan')} · ${bulanan.length} ${t('rekod')}`));
+    if (!bulanan.length) senarai.append(el('div', 'kosong', t(ditapis ? 'Tiada rekod sepadan' : 'Tiada rekod')));
     [...new Set(bulanan.map(r => r.tarikh))].forEach((tarikh, i) => {
       const kumpulan = bulanan.filter(r => r.tarikh === tarikh);
       const hari = el('details', 'hari'), kepala = el('summary', 'day');
@@ -570,6 +593,47 @@
     });
   }
   const hariBuka = new Map();  // tarikh → terbuka atau tidak, mengikut ketikan pengguna
+
+  // Tapisan skrin Utama: kategori, bank dan julat tarikh dalam bulan yang dilihat. Tidak disimpan.
+  const tapis = {kategori: '', bank: '', dari: '', hingga: ''};
+  const padanTapis = r => (!tapis.kategori || r.kategori === tapis.kategori) && (!tapis.bank || r.bank === tapis.bank)
+    && (!tapis.dari || r.tarikh >= tapis.dari) && (!tapis.hingga || r.tarikh <= tapis.hingga);
+  function segarTapis() {
+    for (const [id, kunci, senarai, semua] of [['fKategori', 'kategori', KATEGORI, 'Semua kategori'], ['fBank', 'bank', Object.keys(AWAL), 'Semua bank']]) {
+      if (!senarai.includes(tapis[kunci])) tapis[kunci] = '';  // sudah dinamakan semula atau dipadam
+      $(id).replaceChildren(new Option(t(semua), ''), ...susun(senarai).map(nama => new Option(t(nama), nama)));
+      $(id).value = tapis[kunci];
+      jQuery('#' + id).trigger('change.select2');
+    }
+    for (const [id, kunci] of [['fDari', 'dari'], ['fHingga', 'hingga']]) {
+      if (!tapis[kunci].startsWith(bulan)) tapis[kunci] = '';  // tarikh bulan lain tidak dibawa
+      Object.assign($(id), {min: bulan + '-01', max: hariAkhir(bulan), value: tapis[kunci]});
+    }
+    const bilangan = Object.values(tapis).filter(Boolean).length;
+    $('tapis').classList.toggle('aktif', !!bilangan);
+    $('tajukTapis').textContent = `🔍 ${t('Tapis')}${bilangan ? ` (${bilangan})` : ''}`;
+    $('fKosong').hidden = !bilangan;
+    document.querySelectorAll('#tapis [data-t]').forEach(e => e.textContent = t(e.dataset.t));
+    return bilangan > 0;
+  }
+  function pasangTapis() {
+    jQuery('#fKategori, #fBank').select2({width: '100%', minimumResultsForSearch: 8});
+    jQuery('#fKategori').on('change', () => { tapis.kategori = $('fKategori').value; lukis(); });
+    jQuery('#fBank').on('change', () => { tapis.bank = $('fBank').value; lukis(); });
+    pasangTarikh($('fDari'));
+    pasangTarikh($('fHingga'));
+    $('fDari').addEventListener('change', () => {
+      tapis.dari = $('fDari').value;
+      if (tapis.hingga && tapis.dari > tapis.hingga) tapis.hingga = tapis.dari;
+      lukis();
+    });
+    $('fHingga').addEventListener('change', () => {
+      tapis.hingga = $('fHingga').value;
+      if (tapis.hingga && tapis.dari > tapis.hingga) tapis.dari = tapis.hingga;
+      lukis();
+    });
+    $('fKosong').onclick = () => { Object.assign(tapis, {kategori: '', bank: '', dari: '', hingga: ''}); lukis(); };
+  }
 
   // Lokasi kedai: hanya dihantar ke Google bila pengguna sendiri membuka Maps
   let koordinat = '', permintaanLokasi = 0;
@@ -1245,6 +1309,8 @@
     'Masih digunakan oleh rekod atau komitmen.': 'Still used by records or commitments.', 'Sekurang-kurangnya satu diperlukan.': 'At least one is required.',
     'Aktif': 'Active', 'Tidak aktif': 'Inactive', 'Sekurang-kurangnya satu kategori mesti aktif.': 'At least one category must stay active.',
     'Padam?': 'Delete?', 'Disimpan': 'Saved', 'Dipadam': 'Deleted',
+    'Tapis': 'Filter', 'Semua kategori': 'All categories', 'Semua bank': 'All banks', 'Dari tarikh': 'From date', 'Hingga tarikh': 'To date',
+    'Kosongkan tapisan': 'Clear filters', 'ditapis': 'filtered', 'Hasil tapisan': 'Filtered results', 'Tiada rekod sepadan': 'No matching records',
     'Bank lalai': 'Default bank', 'Tiada': 'None', 'hh/bb/tttt': 'dd/mm/yyyy', 'Pilih tarikh.': 'Choose a date.', 'Anda sedang melihat': 'You are viewing',
   });
   const NAMA_KESAN = {tolak: 'Tolak daripada bank', tambah: 'Tambah kepada bank', pindah: 'Pindah antara bank'};
@@ -1430,6 +1496,7 @@
   };
 
   pasangTarikh($('tarikh'));
+  pasangTapis();
   terjemah();
   segarResit();
   lukis();
