@@ -123,9 +123,17 @@
   .tapis[open] summary::after{content:"−"}
   .tapis.aktif{border-color:var(--cyan)}
   .tapis.aktif summary{color:var(--cyan)}
-  .tapis-isi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tapis-isi{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:12px}
   .tapis-isi > div{min-width:0}
   .tapis-isi > .penuh{grid-column:1/-1}
+  .select2-container--default .select2-selection--multiple{min-height:46px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 6px 8px}
+  .select2-container--default.select2-container--focus .select2-selection--multiple,.select2-container--default.select2-container--open .select2-selection--multiple{border-color:var(--cyan)}
+  .select2-container--default .select2-selection--multiple .select2-selection__choice{background:#37e6ff21;border:1px solid var(--cyan);border-radius:16px;color:var(--text);font-size:14px;padding:4px 10px 4px 0}
+  .select2-container--default .select2-selection--multiple .select2-selection__choice__display{padding-left:4px}
+  .select2-container--default .select2-selection--multiple .select2-selection__choice__remove{position:static;border:0;color:var(--muted);padding:0 6px 0 10px;font-size:16px}
+  .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover,.select2-container--default .select2-selection--multiple .select2-selection__choice__remove:focus{background:none;color:var(--text)}
+  .select2-container .select2-search--inline .select2-search__field{color:var(--text);font-size:16px;height:24px;margin-top:8px}
+  .select2-container .select2-search--inline .select2-search__field::placeholder{color:var(--muted)}
   .tapis-isi .tarikh-bungkus{margin-top:4px}
   .tapis > button{display:block;margin-left:auto;min-height:40px;font-size:12px}
   .tapis > button[hidden]{display:none}
@@ -259,9 +267,9 @@
     <details class="tapis" id="tapis">
       <summary><span id="tajukTapis"></span></summary>
       <div class="tapis-isi">
-        <div><span class="label" data-t="Kategori"></span><select class="field" id="fKategori"></select></div>
-        <div><span class="label" data-t="Bank"></span><select class="field" id="fBank"></select></div>
-        <div class="penuh"><span class="label" data-t="Jenis"></span><select class="field" id="fJenis"></select></div>
+        <div class="penuh"><span class="label" data-t="Kategori"></span><select class="field" id="fKategori" multiple></select></div>
+        <div class="penuh"><span class="label" data-t="Bank"></span><select class="field" id="fBank" multiple></select></div>
+        <div class="penuh"><span class="label" data-t="Jenis"></span><select class="field" id="fJenis" multiple></select></div>
         <div><span class="label" data-t="Dari tarikh"></span><input class="field" type="date" id="fDari" aria-label="Dari tarikh"></div>
         <div><span class="label" data-t="Hingga tarikh"></span><input class="field" type="date" id="fHingga" aria-label="Hingga tarikh"></div>
       </div>
@@ -548,7 +556,7 @@
     const ditapis = segarTapis();
     const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan) && padanTapis(r)).sort((a, b) => b.tarikh.localeCompare(a.tarikh));
     const ikut = {};
-    const pindahan = KESAN[tapis.jenis] === 'pindah';
+    const pindahan = tapis.jenis.length > 0 && tapis.jenis.every(j => KESAN[j] === 'pindah');
     const dikira = pindahan ? () => true : perbelanjaan;
     for (const r of bulanan.filter(dikira)) ikut[r.kategori] = (ikut[r.kategori] || 0) + r.sen;
     const jumlah = Object.values(ikut).reduce((a, v) => a + v, 0);
@@ -558,7 +566,7 @@
     $('pilihBulan').value = bulan;
     $('amaranBulan').hidden = bulan === BULAN_INI || !$('halamanTetapan').hidden;
     $('amaranBulan').firstElementChild.textContent = `${t(bulan > BULAN_INI ? 'Anda sedang melihat' : 'Anda sedang mengemas kini')} ${namaBulan(bulan)}`;
-    document.querySelector('.card .label').textContent = ditapis ? `${t(pindahan ? tapis.jenis : 'Perbelanjaan')} (${t('ditapis')})` : t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
+    document.querySelector('.card .label').textContent = ditapis ? `${pindahan ? tapis.jenis.map(t).join(', ') : t('Perbelanjaan')} (${t('ditapis')})` : t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
     $('belanja').textContent = papar(jumlah);
     $('sorok').textContent = $('sorokLaporan').textContent = t(sorok ? '👁 Tunjuk jumlah' : '🙈 Sembunyi jumlah');
     $('ikutKategori').replaceChildren(...Object.entries(ikut).sort((a, b) => b[1] - a[1]).map(([nama, v]) => {
@@ -601,21 +609,28 @@
   const hariBuka = new Map();  // tarikh → terbuka atau tidak, mengikut ketikan pengguna
 
   // Tapisan skrin Utama: kategori, bank dan julat tarikh dalam bulan yang dilihat. Tidak disimpan.
-  const tapis = {kategori: '', bank: '', jenis: '', dari: '', hingga: ''};
-  const padanTapis = r => (!tapis.kategori || r.kategori === tapis.kategori) && (!tapis.bank || r.bank === tapis.bank) && (!tapis.jenis || r.jenis === tapis.jenis)
+  const tapis = {kategori: [], bank: [], jenis: [], dari: '', hingga: ''};  // senarai kosong bermaksud semua
+  const antara = (pilihan, nilai) => !pilihan.length || pilihan.includes(nilai);
+  const padanTapis = r => antara(tapis.kategori, r.kategori) && antara(tapis.bank, r.bank) && antara(tapis.jenis, r.jenis)
     && (!tapis.dari || r.tarikh >= tapis.dari) && (!tapis.hingga || r.tarikh <= tapis.hingga);
   function segarTapis() {
     for (const [id, kunci, senarai, semua] of [['fKategori', 'kategori', KATEGORI, 'Semua kategori'], ['fBank', 'bank', Object.keys(AWAL), 'Semua bank'], ['fJenis', 'jenis', Object.keys(KESAN), 'Semua jenis']]) {
-      if (!senarai.includes(tapis[kunci])) tapis[kunci] = '';  // sudah dinamakan semula atau dipadam
-      $(id).replaceChildren(new Option(t(semua), ''), ...susun(senarai).map(nama => new Option(t(nama), nama)));
-      $(id).value = tapis[kunci];
-      jQuery('#' + id).trigger('change.select2');
+      tapis[kunci] = tapis[kunci].filter(nama => senarai.includes(nama));  // buang yang sudah dinamakan semula atau dipadam
+      const pilih = $(id), jq = jQuery(pilih), urutan = susun(senarai), tanda = JSON.stringify([bahasa, urutan]);
+      // Dibina semula hanya bila senarai atau bahasa berubah, supaya dropdown yang sedang terbuka tidak rosak
+      if (pilih.dataset.tanda !== tanda) {
+        if (pilih.dataset.tanda) jq.select2('destroy');
+        pilih.replaceChildren(...urutan.map(nama => new Option(t(nama), nama)));
+        jq.select2({width: '100%', placeholder: t(semua), closeOnSelect: false});
+        pilih.dataset.tanda = tanda;
+      }
+      jq.val(tapis[kunci]).trigger('change.select2');
     }
     for (const [id, kunci] of [['fDari', 'dari'], ['fHingga', 'hingga']]) {
       if (!tapis[kunci].startsWith(bulan)) tapis[kunci] = '';  // tarikh bulan lain tidak dibawa
       Object.assign($(id), {min: bulan + '-01', max: hariAkhir(bulan), value: tapis[kunci]});
     }
-    const bilangan = Object.values(tapis).filter(Boolean).length;
+    const bilangan = Object.values(tapis).filter(v => v.length).length;
     $('tapis').classList.toggle('aktif', !!bilangan);
     $('tajukTapis').textContent = `🔍 ${t('Tapis')}${bilangan ? ` (${bilangan})` : ''}`;
     $('fKosong').hidden = !bilangan;
@@ -623,10 +638,9 @@
     return bilangan > 0;
   }
   function pasangTapis() {
-    jQuery('#fKategori, #fBank, #fJenis').select2({width: '100%', minimumResultsForSearch: 8});
-    jQuery('#fKategori').on('change', () => { tapis.kategori = $('fKategori').value; lukis(); });
-    jQuery('#fBank').on('change', () => { tapis.bank = $('fBank').value; lukis(); });
-    jQuery('#fJenis').on('change', () => { tapis.jenis = $('fJenis').value; lukis(); });
+    for (const [id, kunci] of [['fKategori', 'kategori'], ['fBank', 'bank'], ['fJenis', 'jenis']]) {
+      jQuery('#' + id).on('change', () => { tapis[kunci] = jQuery('#' + id).val(); lukis(); });
+    }
     pasangTarikh($('fDari'));
     pasangTarikh($('fHingga'));
     $('fDari').addEventListener('change', () => {
@@ -639,7 +653,7 @@
       if (tapis.hingga && tapis.dari > tapis.hingga) tapis.dari = tapis.hingga;
       lukis();
     });
-    $('fKosong').onclick = () => { Object.assign(tapis, {kategori: '', bank: '', jenis: '', dari: '', hingga: ''}); lukis(); };
+    $('fKosong').onclick = () => { Object.assign(tapis, {kategori: [], bank: [], jenis: [], dari: '', hingga: ''}); lukis(); };
   }
 
   // Lokasi kedai: hanya dihantar ke Google bila pengguna sendiri membuka Maps
