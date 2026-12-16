@@ -151,6 +151,8 @@
   /* Tarikh sentiasa dipaparkan hari/bulan/tahun; input asal lutsinar di atasnya untuk pemilih kalendar */
   .tarikh-bungkus{position:relative;margin-top:0}
   .medan .tarikh-bungkus{margin-top:4px}
+  .buang-tarikh{display:block;margin:-4px 0 10px auto;min-height:32px;padding:0 12px;border-radius:16px;font-size:12px;color:var(--muted)}
+  .buang-tarikh[hidden]{display:none}
   .tarikh-bungkus .paparan{display:flex;align-items:center;color:var(--text);font-variant-numeric:tabular-nums}
   .tarikh-bungkus .paparan.kosong{color:var(--muted)}
   .tarikh-bungkus input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
@@ -458,7 +460,19 @@
   let bankManual = false;  // true bila pengguna sendiri memilih bank dalam borang semasa
   function bankIkutKategori(k) {
     const b = bankKategori(k);
-    if (!bankManual && b) tekan('bank', b);
+    if (!bankManual && b) { tekan('bank', b); tunjukPilihan(); }
+  }
+  // Paparan senarai mengikut abjad (nama yang diterjemah). Susunan data asal, dan pilihan lalai borang, tidak berubah.
+  const susun = senarai => [...senarai].sort((a, b) => t(a).localeCompare(t(b), bahasa, {sensitivity: 'base', numeric: true}));
+  // Cip terpilih digulung ke dalam pandangan supaya tidak tersembunyi di hujung baris
+  function tunjukPilihan() {
+    for (const id of ['kategori', 'bank', 'ke', 'jenis']) {
+      const b = $(id).querySelector('[aria-pressed="true"]');
+      if (!b) continue;
+      const cip = b.getBoundingClientRect(), baris = $(id).getBoundingClientRect();
+      if (cip.left < baris.left) $(id).scrollLeft -= baris.left - cip.left;
+      else if (cip.right > baris.right - 60) $(id).scrollLeft += cip.right - baris.right + 60;  // ruang untuk butang +
+    }
   }
   // Kategori aktif, serta kategori sedia ada rekod yang sedang diedit
   const kategoriPilihan = semasa => KATEGORI.filter(k => !TIDAK_AKTIF.includes(k) || k === semasa);
@@ -522,7 +536,7 @@
       baris.append(atas, bar);
       return baris;
     }));
-    $('bakiBank').replaceChildren(...Object.entries(kiraBaki()).map(([nama, v]) => {
+    $('bakiBank').replaceChildren(...susun(Object.keys(AWAL)).map(nama => [nama, kiraBaki()[nama]]).map(([nama, v]) => {
       const kotak = el('section');
       kotak.append(el('small', '', t(nama)), el('b', 'num', papar(v)));
       return kotak;
@@ -609,6 +623,7 @@
     $('lagi').hidden = !!r;
     segarJenis();
     document.body.classList.add('adding');
+    tunjukPilihan();
     $('kotakAmaun').focus();
   }
   function tutupBorang() { edit = null; kosongkan(); document.body.classList.remove('adding'); }
@@ -711,6 +726,8 @@
     'Selesai': 'Done', 'Lewat': 'Overdue', 'Belum': 'Pending', 'Tanda selesai': 'Mark as paid', 'Batal selesai': 'Undo',
     'Bulanan': 'Monthly', 'Tahunan': 'Yearly', 'Lain-lain': 'Other', 'Setiap': 'Every', 'bulan': 'months',
     'Nama komitmen': 'Commitment name', 'Amaun (RM)': 'Amount (RM)', 'Kekerapan': 'Frequency', 'Selang bulan (untuk Lain-lain)': 'Interval in months (for Other)',
+    'Tarikh tamat (kosongkan jika tiada)': 'End date (leave blank if none)', 'Tiada tarikh tamat': 'No end date', 'hingga': 'until',
+    'Tarikh tamat mestilah selepas tarikh akhir pertama.': 'The end date must be on or after the first due date.',
     'Tarikh akhir pertama': 'First due date', 'Tarikh bayaran': 'Payment date', 'Jumlah bayaran (RM)': 'Amount paid (RM)', 'Resit (gambar atau PDF)': 'Receipt (image or PDF)',
     'Masukkan nama dan amaun.': 'Enter a name and amount.', 'Selang bulan mestilah 1 hingga 60.': 'The interval must be 1 to 60 months.',
     'Muat naik resit (maksimum 5MB).': 'Upload a receipt (5MB at most).', 'Batalkan tanda selesai?': 'Undo this payment?',
@@ -723,13 +740,13 @@
   let komitmen = [];
 
   const nomborBulan = iso => +iso.slice(0, 4) * 12 + +iso.slice(5, 7);
-  const jatuhTempoh = (x, b) => { const beza = nomborBulan(b) - nomborBulan(x.mula); return beza >= 0 && beza % x.selang === 0; };
+  const jatuhTempoh = (x, b) => { const beza = nomborBulan(b) - nomborBulan(x.mula); return beza >= 0 && beza % x.selang === 0 && (!x.tamat || tarikhAkhir(x, b) <= x.tamat); };
   const tarikhAkhir = (x, b) => `${b}-${String(Math.min(+x.mula.slice(8), +hariAkhir(b).slice(8))).padStart(2, '0')}`;
   const bayaran = (x, b) => rekod.find(r => r.komitmenId === x.id && r.tempoh === b);
   const kekerapan = x => x.selang === 1 ? t('Bulanan') : x.selang === 12 ? t('Tahunan') : `${t('Setiap')} ${x.selang} ${t('bulan')}`;
 
   function lukisKomitmen() {
-    const bulanItu = komitmen.filter(x => jatuhTempoh(x, bulan)).sort((a, b) => tarikhAkhir(a, bulan).localeCompare(tarikhAkhir(b, bulan)));
+    const bulanItu = komitmen.filter(x => jatuhTempoh(x, bulan) || bayaran(x, bulan)).sort((a, b) => tarikhAkhir(a, bulan).localeCompare(tarikhAkhir(b, bulan)));
     const dibayar = bulanItu.reduce((a, x) => a + (bayaran(x, bulan)?.sen || 0), 0);
     const belum = tambah(bulanItu.filter(x => !bayaran(x, bulan)));
     $('ringkasanKomitmen').replaceChildren(...[['Jumlah', dibayar + belum], ['Sudah dibayar', dibayar], ['Belum dibayar', belum]].map(([nama, v]) => {
@@ -745,14 +762,16 @@
       const status = rekodBayar ? 'Selesai' : akhir < HARI_INI ? 'Lewat' : 'Belum';
       const kad = el('div', 'kom ' + status.toLowerCase());
       const butiran = el('button', 'butiran'), info = el('div', 'info');
-      info.append(el('b', '', x.nama), el('small', '', `${format(akhir, {day: 'numeric', month: 'short'})} · ${kekerapan(x)} · ${t(x.bank)}${x.ke ? ' → ' + t(x.ke) : ''}`));
+      info.append(el('b', '', x.nama), el('small', '', `${format(akhir, {day: 'numeric', month: 'short'})} · ${kekerapan(x)} · ${t(x.bank)}${x.ke ? ' → ' + t(x.ke) : ''}${x.tamat ? ` · ${t('hingga')} ${x.tamat.split('-').reverse().join('/')}` : ''}`));
       butiran.append(info, el('div', 'num', 'RM ' + rm(rekodBayar ? rekodBayar.sen : x.sen)));
       butiran.onclick = () => borangKomitmen(x);
       const tindakan = el('button', 'tindakan', t(rekodBayar ? 'Batal selesai' : 'Tanda selesai'));
       tindakan.onclick = () => rekodBayar ? batalSelesai(rekodBayar) : tandaSelesai(x, bulan);
       const bawah = el('div', 'bawah');
       const kalendar = el('button', 'tindakan', t('📅 Kalendar'));
-      kalendar.onclick = () => window.open(pautanKalendar(x), '_blank', 'noopener');
+      const pautan = pautanKalendar(x);
+      kalendar.hidden = !pautan;  // komitmen sudah tamat
+      kalendar.onclick = () => window.open(pautan, '_blank', 'noopener');
       const butang = el('div', 'butang');
       butang.append(kalendar, tindakan);
       bawah.append(el('span', 'status', t(status)), butang);
@@ -767,7 +786,8 @@
     $('peringatan').textContent = `⏰ ${perlu} ${t('komitmen perlu dibayar')} ›`;
   }
 
-  const medan = (label, html) => `<label class="medan"><span>${t(label)}</span>${html}</label>`;
+  // Dropdown tidak dibalut <label>: klik pada label diteruskan ke <select> asal dan membuka senarai pelayar bersama Select2
+  const medan = (label, html) => { const tag = html.startsWith('<select') ? 'div' : 'label'; return `<${tag} class="medan"><span>${t(label)}</span>${html}</${tag}>`; };
   const selamat = teks => teks.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const opsyen = (id, senarai) => `<select class="field" id="${id}">${senarai.map(v => `<option value="${selamat(v)}">${selamat(t(v))}</option>`).join('')}</select>`;
   const nilaiChips = id => [...$(id).querySelectorAll('button[data-v]')].map(b => b.dataset.v);
@@ -780,6 +800,7 @@
       const n = nomborBulan(b);  // nombor bulan + 1
       b = `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`;
     }
+    if (x.tamat && !(jatuhTempoh(x, b) && tarikhAkhir(x, b) >= HARI_INI)) return null;
     const mula = x.mula > HARI_INI ? x.mula : tarikhAkhir(x, b);
     const esok = new Date(keDate(mula).getTime() + 864e5).toISOString().slice(0, 10);
     const hari = +x.mula.slice(8);
@@ -787,7 +808,7 @@
     const hujung = hari > 28 ? `;BYMONTHDAY=${Array.from({length: hari - 27}, (_, i) => 28 + i)};BYSETPOS=-1` : '';
     return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
       action: 'TEMPLATE', text: `DuitKu: ${x.nama}`, dates: `${mula.replaceAll('-', '')}/${esok.replaceAll('-', '')}`,
-      recur: `RRULE:FREQ=MONTHLY;INTERVAL=${x.selang}${hujung}`,
+      recur: `RRULE:FREQ=MONTHLY;INTERVAL=${x.selang}${hujung}${x.tamat ? ';UNTIL=' + x.tamat.replaceAll('-', '') : ''}`,
     });
   }
 
@@ -799,8 +820,10 @@
         + medan('Kekerapan', opsyen('kKekerapan', ['Bulanan', 'Tahunan', 'Lain-lain']))
         + medan('Selang bulan (untuk Lain-lain)', '<input class="field" id="kSelang" type="number" min="1" max="60">')
         + medan('Tarikh akhir pertama', '<input class="field" id="kMula" type="date">')
-        + medan('Kategori', opsyen('kKategori', kategoriPilihan(x?.kategori)))
-        + medan('Jenis', opsyen('kJenis', Object.keys(KESAN)))
+        + medan('Tarikh tamat (kosongkan jika tiada)', '<input class="field" id="kTamat" type="date">')
+        + `<button type="button" class="buang-tarikh" id="kBuangTamat">✕ ${t('Tiada tarikh tamat')}</button>`
+        + medan('Kategori', opsyen('kKategori', susun(kategoriPilihan(x?.kategori))))
+        + medan('Jenis', opsyen('kJenis', susun(Object.keys(KESAN))))
         + `<div id="kLabelBank">${medan('Bank', opsyen('kBank', nilaiChips('bank')))}</div>`
         + `<div id="kKotakKe">${medan('Ke bank', opsyen('kKe', nilaiChips('bank')))}</div>`,
       didOpen: () => {
@@ -811,9 +834,15 @@
         $('kSelang').value = x && ![1, 12].includes(x.selang) ? x.selang : 3;
         pasangTarikh($('kMula'));
         $('kMula').value = x?.mula || HARI_INI;
+        pasangTarikh($('kTamat'));
+        const segarTamat = () => $('kBuangTamat').hidden = !$('kTamat').value;
+        $('kTamat').addEventListener('change', segarTamat);
+        $('kBuangTamat').onclick = () => { $('kTamat').value = ''; segarTamat(); };
+        $('kTamat').value = x?.tamat || '';
+        segarTamat();
         $('kKategori').value = x?.kategori || kategoriPilihan()[0];
         $('kBank').value = x?.bank || bankKategori($('kKategori').value) || Object.keys(AWAL)[0];
-        if (x) $('kJenis').value = x.jenis;
+        $('kJenis').value = x ? x.jenis : Object.keys(KESAN)[0];
         const bank = Object.keys(AWAL);
         $('kKe').value = x?.ke || bank.find(b => b !== $('kBank').value) || bank[0];
         const segarKe = () => {
@@ -836,9 +865,11 @@
         const selang = jenisKekerapan === 'Bulanan' ? 1 : jenisKekerapan === 'Tahunan' ? 12 : +$('kSelang').value;
         if (!nama || !(sen > 0) || !$('kMula').value) return Swal.showValidationMessage(t('Masukkan nama dan amaun.'));
         if (!Number.isInteger(selang) || selang < 1 || selang > 60) return Swal.showValidationMessage(t('Selang bulan mestilah 1 hingga 60.'));
+        const tamat = $('kTamat').value;
+        if (tamat && tamat < $('kMula').value) return Swal.showValidationMessage(t('Tarikh tamat mestilah selepas tarikh akhir pertama.'));
         const jenis = $('kJenis').value, ke = KESAN[jenis] === 'pindah' ? $('kKe').value : null;
         if (ke && ke === $('kBank').value) return Swal.showValidationMessage(t('Pilih bank penerima yang berbeza.'));
-        return {nama, sen, selang, mula: $('kMula').value, kategori: $('kKategori').value, bank: $('kBank').value, jenis, ke};
+        return {nama, sen, selang, mula: $('kMula').value, tamat, kategori: $('kKategori').value, bank: $('kBank').value, jenis, ke};
       },
       showCancelButton: true, confirmButtonText: t('Simpan'), cancelButtonText: t('Batal'),
       showDenyButton: !!x, denyButtonText: t('Padam'),
@@ -957,8 +988,8 @@
   function lukisTuntutan() {
     const ikut = {};
     for (const r of rekod) if (r.tarikh.startsWith(bulan)) ikut[r.kategori] = (ikut[r.kategori] || 0) + 1;
-    if (!ikut[katTuntutan]) katTuntutan = Object.keys(ikut)[0] || null;
-    $('pilihKategori').replaceChildren(...Object.keys(ikut).map(nama => {
+    if (!ikut[katTuntutan]) katTuntutan = susun(Object.keys(ikut))[0] || null;
+    $('pilihKategori').replaceChildren(...susun(Object.keys(ikut)).map(nama => {
       const b = el('button', '', `${t(nama)} (${ikut[nama]})`);
       b.dataset.v = nama;
       b.setAttribute('aria-pressed', nama === katTuntutan);
@@ -1214,7 +1245,7 @@
 
   // Pilihan dalam borang belanja dibina semula daripada senarai semasa
   function isiChips() {
-    for (const [id, senarai] of [['kategori', kategoriPilihan(edit?.kategori)], ['bank', Object.keys(AWAL)], ['ke', Object.keys(AWAL)], ['jenis', Object.keys(KESAN)]]) {
+    for (const [id, senarai] of [['kategori', susun(kategoriPilihan(edit?.kategori))], ['bank', susun(Object.keys(AWAL))], ['ke', susun(Object.keys(AWAL))], ['jenis', susun(Object.keys(KESAN))]]) {
       const dipilih = $(id).querySelector('[aria-pressed="true"]')?.dataset.v;
       $(id).replaceChildren(...senarai.map(nama => {
         const b = el('button', '', t(nama));
@@ -1252,7 +1283,7 @@
       title: `${t(lama ? 'Ubah' : 'Tambah')} – ${t({kategori: 'Kategori', bank: 'Bank', jenis: 'Jenis'}[jenisSenarai])}`,
       html: medan('Nama', '<input class="field" id="tNama" maxlength="30">')
         + (bank ? medan('Baki awal (RM)', '<input class="field" id="tAwal" type="number" inputmode="decimal" step="0.01">') : '')
-        + (kat ? medan('Bank lalai', `<select class="field" id="tBankKat"><option value="">${t('Tiada')}</option>${Object.keys(AWAL).map(b => `<option value="${selamat(b)}">${selamat(t(b))}</option>`).join('')}</select>`) : '')
+        + (kat ? medan('Bank lalai', `<select class="field" id="tBankKat"><option value="">${t('Tiada')}</option>${susun(Object.keys(AWAL)).map(b => `<option value="${selamat(b)}">${selamat(t(b))}</option>`).join('')}</select>`) : '')
         + (jenisBaru ? medan('Kesan pada bank', `<select class="field" id="tKesan">${Object.entries(NAMA_KESAN).map(([k, v]) => `<option value="${k}">${t(v)}</option>`).join('')}</select>`) : ''),
       didOpen: () => {
         $('tNama').value = lama || '';
@@ -1308,7 +1339,7 @@
 
   function lukisTetapan() {
     for (const [jenisSenarai, bekas] of [['kategori', 'tKategori'], ['bank', 'tBank'], ['jenis', 'tJenis']]) {
-      $(bekas).replaceChildren(...namaSemua(jenisSenarai).map(nama => {
+      $(bekas).replaceChildren(...susun(namaSemua(jenisSenarai)).map(nama => {
         const baris = el('div', 'tetapan'), info = el('div', 'info'), ubah = el('button', '', '✎'), buang = el('button', '', '🗑');
         info.append(el('b', '', t(nama)));
         if (jenisSenarai === 'bank') info.append(el('small', '', `${t('Baki awal')}: RM ${sorok ? '••••' : rm(AWAL[nama])}`));
