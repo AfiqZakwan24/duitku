@@ -125,6 +125,7 @@
   .tapis.aktif summary{color:var(--cyan)}
   .tapis-isi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .tapis-isi > div{min-width:0}
+  .tapis-isi > .penuh{grid-column:1/-1}
   .tapis-isi .tarikh-bungkus{margin-top:4px}
   .tapis > button{display:block;margin-left:auto;min-height:40px;font-size:12px}
   .tapis > button[hidden]{display:none}
@@ -260,6 +261,7 @@
       <div class="tapis-isi">
         <div><span class="label" data-t="Kategori"></span><select class="field" id="fKategori"></select></div>
         <div><span class="label" data-t="Bank"></span><select class="field" id="fBank"></select></div>
+        <div class="penuh"><span class="label" data-t="Jenis"></span><select class="field" id="fJenis"></select></div>
         <div><span class="label" data-t="Dari tarikh"></span><input class="field" type="date" id="fDari" aria-label="Dari tarikh"></div>
         <div><span class="label" data-t="Hingga tarikh"></span><input class="field" type="date" id="fHingga" aria-label="Hingga tarikh"></div>
       </div>
@@ -546,7 +548,9 @@
     const ditapis = segarTapis();
     const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan) && padanTapis(r)).sort((a, b) => b.tarikh.localeCompare(a.tarikh));
     const ikut = {};
-    for (const r of bulanan.filter(perbelanjaan)) ikut[r.kategori] = (ikut[r.kategori] || 0) + r.sen;
+    const pindahan = KESAN[tapis.jenis] === 'pindah';
+    const dikira = pindahan ? () => true : perbelanjaan;
+    for (const r of bulanan.filter(dikira)) ikut[r.kategori] = (ikut[r.kategori] || 0) + r.sen;
     const jumlah = Object.values(ikut).reduce((a, v) => a + v, 0);
     const papar = v => sorok ? 'RM ••••' : 'RM ' + rm(v);
 
@@ -554,7 +558,7 @@
     $('pilihBulan').value = bulan;
     $('amaranBulan').hidden = bulan === BULAN_INI || !$('halamanTetapan').hidden;
     $('amaranBulan').firstElementChild.textContent = `${t(bulan > BULAN_INI ? 'Anda sedang melihat' : 'Anda sedang mengemas kini')} ${namaBulan(bulan)}`;
-    document.querySelector('.card .label').textContent = ditapis ? `${t('Perbelanjaan')} (${t('ditapis')})` : t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
+    document.querySelector('.card .label').textContent = ditapis ? `${t(pindahan ? tapis.jenis : 'Perbelanjaan')} (${t('ditapis')})` : t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
     $('belanja').textContent = papar(jumlah);
     $('sorok').textContent = $('sorokLaporan').textContent = t(sorok ? '👁 Tunjuk jumlah' : '🙈 Sembunyi jumlah');
     $('ikutKategori').replaceChildren(...Object.entries(ikut).sort((a, b) => b[1] - a[1]).map(([nama, v]) => {
@@ -581,7 +585,7 @@
       // Tiga tarikh teratas terbuka; pilihan pengguna diingati selagi aplikasi terbuka
       hari.open = hariBuka.get(tarikh) ?? i < 3;
       kepala.onclick = () => hariBuka.set(tarikh, !hari.open);
-      kepala.append(el('span', '', `${labelHari(tarikh)} · ${kumpulan.length} ${t('rekod')}`), el('span', 'num', 'RM ' + rm(tambah(kumpulan.filter(perbelanjaan)))));
+      kepala.append(el('span', '', `${labelHari(tarikh)} · ${kumpulan.length} ${t('rekod')}`), el('span', 'num', 'RM ' + rm(tambah(kumpulan.filter(dikira)))));
       hari.append(kepala);
       senarai.append(hari);
       for (const r of kumpulan) {
@@ -597,11 +601,11 @@
   const hariBuka = new Map();  // tarikh → terbuka atau tidak, mengikut ketikan pengguna
 
   // Tapisan skrin Utama: kategori, bank dan julat tarikh dalam bulan yang dilihat. Tidak disimpan.
-  const tapis = {kategori: '', bank: '', dari: '', hingga: ''};
-  const padanTapis = r => (!tapis.kategori || r.kategori === tapis.kategori) && (!tapis.bank || r.bank === tapis.bank)
+  const tapis = {kategori: '', bank: '', jenis: '', dari: '', hingga: ''};
+  const padanTapis = r => (!tapis.kategori || r.kategori === tapis.kategori) && (!tapis.bank || r.bank === tapis.bank) && (!tapis.jenis || r.jenis === tapis.jenis)
     && (!tapis.dari || r.tarikh >= tapis.dari) && (!tapis.hingga || r.tarikh <= tapis.hingga);
   function segarTapis() {
-    for (const [id, kunci, senarai, semua] of [['fKategori', 'kategori', KATEGORI, 'Semua kategori'], ['fBank', 'bank', Object.keys(AWAL), 'Semua bank']]) {
+    for (const [id, kunci, senarai, semua] of [['fKategori', 'kategori', KATEGORI, 'Semua kategori'], ['fBank', 'bank', Object.keys(AWAL), 'Semua bank'], ['fJenis', 'jenis', Object.keys(KESAN), 'Semua jenis']]) {
       if (!senarai.includes(tapis[kunci])) tapis[kunci] = '';  // sudah dinamakan semula atau dipadam
       $(id).replaceChildren(new Option(t(semua), ''), ...susun(senarai).map(nama => new Option(t(nama), nama)));
       $(id).value = tapis[kunci];
@@ -619,9 +623,10 @@
     return bilangan > 0;
   }
   function pasangTapis() {
-    jQuery('#fKategori, #fBank').select2({width: '100%', minimumResultsForSearch: 8});
+    jQuery('#fKategori, #fBank, #fJenis').select2({width: '100%', minimumResultsForSearch: 8});
     jQuery('#fKategori').on('change', () => { tapis.kategori = $('fKategori').value; lukis(); });
     jQuery('#fBank').on('change', () => { tapis.bank = $('fBank').value; lukis(); });
+    jQuery('#fJenis').on('change', () => { tapis.jenis = $('fJenis').value; lukis(); });
     pasangTarikh($('fDari'));
     pasangTarikh($('fHingga'));
     $('fDari').addEventListener('change', () => {
@@ -634,7 +639,7 @@
       if (tapis.hingga && tapis.dari > tapis.hingga) tapis.dari = tapis.hingga;
       lukis();
     });
-    $('fKosong').onclick = () => { Object.assign(tapis, {kategori: '', bank: '', dari: '', hingga: ''}); lukis(); };
+    $('fKosong').onclick = () => { Object.assign(tapis, {kategori: '', bank: '', jenis: '', dari: '', hingga: ''}); lukis(); };
   }
 
   // Lokasi kedai: hanya dihantar ke Google bila pengguna sendiri membuka Maps
@@ -1319,7 +1324,7 @@
     'Masih digunakan oleh rekod atau komitmen.': 'Still used by records or commitments.', 'Sekurang-kurangnya satu diperlukan.': 'At least one is required.',
     'Aktif': 'Active', 'Tidak aktif': 'Inactive', 'Sekurang-kurangnya satu kategori mesti aktif.': 'At least one category must stay active.',
     'Padam?': 'Delete?', 'Disimpan': 'Saved', 'Dipadam': 'Deleted',
-    'Tapis': 'Filter', 'Semua kategori': 'All categories', 'Semua bank': 'All banks', 'Dari tarikh': 'From date', 'Hingga tarikh': 'To date',
+    'Tapis': 'Filter', 'Semua kategori': 'All categories', 'Semua bank': 'All banks', 'Semua jenis': 'All types', 'Dari tarikh': 'From date', 'Hingga tarikh': 'To date',
     'Kosongkan tapisan': 'Clear filters', 'ditapis': 'filtered', 'Hasil tapisan': 'Filtered results', 'Tiada rekod sepadan': 'No matching records',
     'Bank lalai': 'Default bank', 'Tiada': 'None', 'hh/bb/tttt': 'dd/mm/yyyy', 'Pilih tarikh.': 'Choose a date.', 'Anda sedang melihat': 'You are viewing',
   });
