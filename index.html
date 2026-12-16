@@ -537,8 +537,6 @@
 
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className: cls || '', textContent: text || ''});
   const tambah = senarai => senarai.reduce((a, r) => a + r.sen, 0);
-  // Pindahan antara bank bukan perbelanjaan: tidak masuk mana-mana jumlah belanja
-  const perbelanjaan = r => KESAN[r.jenis] !== 'pindah';
 
   function lukis() {
     jadualSimpan();
@@ -556,9 +554,7 @@
     const ditapis = segarTapis();
     const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan) && padanTapis(r)).sort((a, b) => b.tarikh.localeCompare(a.tarikh));
     const ikut = {};
-    const pindahan = tapis.jenis.length > 0 && tapis.jenis.every(j => KESAN[j] === 'pindah');
-    const dikira = pindahan ? () => true : perbelanjaan;
-    for (const r of bulanan.filter(dikira)) ikut[r.kategori] = (ikut[r.kategori] || 0) + r.sen;
+    for (const r of bulanan) ikut[r.kategori] = (ikut[r.kategori] || 0) + r.sen;
     const jumlah = Object.values(ikut).reduce((a, v) => a + v, 0);
     const papar = v => sorok ? 'RM ••••' : 'RM ' + rm(v);
 
@@ -566,7 +562,7 @@
     $('pilihBulan').value = bulan;
     $('amaranBulan').hidden = bulan === BULAN_INI || !$('halamanTetapan').hidden;
     $('amaranBulan').firstElementChild.textContent = `${t(bulan > BULAN_INI ? 'Anda sedang melihat' : 'Anda sedang mengemas kini')} ${namaBulan(bulan)}`;
-    document.querySelector('.card .label').textContent = ditapis ? `${pindahan ? tapis.jenis.map(t).join(', ') : t('Perbelanjaan')} (${t('ditapis')})` : t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
+    document.querySelector('.card .label').textContent = ditapis ? `${t('Perbelanjaan')} (${t('ditapis')})` : t(bulan === BULAN_INI ? 'Perbelanjaan bulan ini' : 'Perbelanjaan');
     $('belanja').textContent = papar(jumlah);
     $('sorok').textContent = $('sorokLaporan').textContent = t(sorok ? '👁 Tunjuk jumlah' : '🙈 Sembunyi jumlah');
     $('ikutKategori').replaceChildren(...Object.entries(ikut).sort((a, b) => b[1] - a[1]).map(([nama, v]) => {
@@ -593,7 +589,7 @@
       // Tiga tarikh teratas terbuka; pilihan pengguna diingati selagi aplikasi terbuka
       hari.open = hariBuka.get(tarikh) ?? i < 3;
       kepala.onclick = () => hariBuka.set(tarikh, !hari.open);
-      kepala.append(el('span', '', `${labelHari(tarikh)} · ${kumpulan.length} ${t('rekod')}`), el('span', 'num', 'RM ' + rm(tambah(kumpulan.filter(dikira)))));
+      kepala.append(el('span', '', `${labelHari(tarikh)} · ${kumpulan.length} ${t('rekod')}`), el('span', 'num', 'RM ' + rm(tambah(kumpulan))));
       hari.append(kepala);
       senarai.append(hari);
       for (const r of kumpulan) {
@@ -1176,10 +1172,10 @@
       return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`;
     }).reverse();
     palang('lapBulan', bulanList.map(b => {
-      const nilai = tambah(rekod.filter(r => r.tarikh.startsWith(b) && perbelanjaan(r)));
+      const nilai = tambah(rekod.filter(r => r.tarikh.startsWith(b)));
       return {label: namaBulan(b), nilai, teks: papar(nilai), klik: () => tukarBulan(b), semasa: b === bulan};
     }));
-    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan) && perbelanjaan(r)), jumlah = tambah(bulanan);
+    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan)), jumlah = tambah(bulanan);
     for (const [bekas, medanRekod] of [['lapKategori', 'kategori'], ['lapBank', 'bank']]) {
       const ikut = {};
       for (const r of bulanan) ikut[r[medanRekod]] = (ikut[r[medanRekod]] || 0) + r.sen;
@@ -1210,7 +1206,7 @@
     for (let i = 0; i < 6; i++) [30, 22, 16, 15].forEach((lebar, j) => ws.getColumn(2 + i * 4 + j).width = lebar);
 
     sel(2, 2, `${t('Bulan')} ${namaBulan(bulan)}`, {font: {name: 'Aptos Display', size: 18}, border: {}});
-    const kategori = [...new Set(rekodBulan.filter(perbelanjaan).map(r => r.kategori))];
+    const kategori = [...new Set(rekodBulan.map(r => r.kategori))];
     const barisJumlah = 6, mulaKategori = 7;
     let baris = mulaKategori + kategori.length + 1;
     sel(baris, 2, t('PERBELANJAAN'), tajuk);
@@ -1218,7 +1214,7 @@
 
     // Lima hari sebaris; kumpulan terakhir memuatkan baki hari dalam bulan, seperti templat
     const hariTerakhir = +hariAkhir(bulan).slice(8);
-    const selJumlah = [], julat = [], selPindah = [];  // sel amaun pindahan
+    const selJumlah = [], julat = [];
     for (let k = 0; k < 6; k++) {
       const mula = k * 5 + 1, akhir = k === 5 ? hariTerakhir : mula + 4;
       const hari = Array.from({length: akhir - mula + 1}, (_, i) => `${bulan}-${String(mula + i).padStart(2, '0')}`);
@@ -1238,15 +1234,8 @@
           sel(mulaData + n, lajur + 3, r ? r.sen / 100 : null, {numFmt: RM});
         }
         const huruf = c => ws.getColumn(c).letter;
-        const tolakSel = [];
-        isi[i].forEach((r, n) => {
-          if (perbelanjaan(r)) return;
-          const alamat = `${huruf(lajur + 3)}${mulaData + n}`;
-          tolakSel.push('-' + alamat);
-          selPindah.push({kategori: r.kategori, alamat});
-        });
         for (let j = 0; j < 3; j++) sel(hujungData + 1, lajur + j, null, gayaJumlah);
-        sel(hujungData + 1, lajur + 3, {formula: `SUM(${huruf(lajur + 3)}${mulaData}:${huruf(lajur + 3)}${hujungData})${tolakSel.join('')}`, result: tambah(isi[i].filter(perbelanjaan)) / 100}, gayaJumlah);
+        sel(hujungData + 1, lajur + 3, {formula: `SUM(${huruf(lajur + 3)}${mulaData}:${huruf(lajur + 3)}${hujungData})`, result: tambah(isi[i]) / 100}, gayaJumlah);
         selJumlah.push(`${huruf(lajur + 3)}${hujungData + 1}`);
         julat.push([`$${huruf(lajur + 1)}$${mulaData}:$${huruf(lajur + 1)}$${hujungData}`, `$${huruf(lajur + 3)}$${mulaData}:$${huruf(lajur + 3)}$${hujungData}`]);
       });
@@ -1257,12 +1246,11 @@
     sel(5, 2, t('Kenyataan'), kepala);
     sel(5, 3, t('Jumlah'), kepala);
     sel(barisJumlah, 2, t('JUM. PERBELANJAAN'), gayaJumlah);
-    sel(barisJumlah, 3, {formula: `SUM(${selJumlah.join(',')})`, result: tambah(rekodBulan.filter(perbelanjaan)) / 100}, gayaJumlah);
+    sel(barisJumlah, 3, {formula: `SUM(${selJumlah.join(',')})`, result: tambah(rekodBulan) / 100}, gayaJumlah);
     kategori.forEach((nama, i) => {
       const b = mulaKategori + i;
       sel(b, 2, t(nama));
-      const tolak = selPindah.filter(x => x.kategori === nama).map(x => '-' + x.alamat).join('');
-      sel(b, 3, {formula: julat.map(([kat, amaun]) => `SUMIF(${kat},B${b},${amaun})`).join('+') + tolak, result: tambah(rekodBulan.filter(r => r.kategori === nama && perbelanjaan(r))) / 100}, {numFmt: RM});
+      sel(b, 3, {formula: julat.map(([kat, amaun]) => `SUMIF(${kat},B${b},${amaun})`).join('+'), result: tambah(rekodBulan.filter(r => r.kategori === nama)) / 100}, {numFmt: RM});
     });
   }
   // Satu bulan, atau satu tahun dengan satu sheet bagi setiap bulan
@@ -1282,13 +1270,13 @@
 
   // ---------- Statistik laporan ----------
   function lukisStatistik() {
-    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan) && perbelanjaan(r)), jumlah = tambah(bulanan);
+    const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan)), jumlah = tambah(bulanan);
     const papar = v => sorok ? 'RM ••••' : 'RM ' + rm(v);
     // Bulan semasa dikira sehingga hari ini sahaja, dan dibandingkan dengan tempoh yang sama bulan lalu
     const hariDikira = bulan === BULAN_INI ? +HARI_INI.slice(8) : +hariAkhir(bulan).slice(8);
     const n = nomborBulan(bulan + '-01') - 2;
     const lalu = `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`;
-    const rekodLalu = rekod.filter(r => r.tarikh.startsWith(lalu) && perbelanjaan(r) && (bulan !== BULAN_INI || +r.tarikh.slice(8) <= hariDikira));
+    const rekodLalu = rekod.filter(r => r.tarikh.startsWith(lalu) && (bulan !== BULAN_INI || +r.tarikh.slice(8) <= hariDikira));
     const beza = jumlah - tambah(rekodLalu);
     const harian = Array.from({length: hariDikira}, (_, i) => {
       const tarikh = `${bulan}-${String(i + 1).padStart(2, '0')}`;
