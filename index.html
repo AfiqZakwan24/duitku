@@ -116,7 +116,11 @@
   .lokasi button,.lokasi a{min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--cyan);text-decoration:none}
   .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
   .tajuk-senarai{margin:18px 4px 0}
-  .day{display:flex;justify-content:space-between;margin:20px 4px 8px;font-size:12px;color:var(--muted)}
+  .day{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;margin:8px 4px 4px;font-size:12px;color:var(--muted);cursor:pointer;list-style:none}
+  .day::-webkit-details-marker{display:none}
+  .day .num{margin-left:auto}
+  .day::after{content:"+";font-size:20px;width:14px;text-align:center;color:var(--cyan)}
+  .hari[open] .day::after{content:"−"}
   .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;border-radius:16px;margin-bottom:8px}
   .dot{flex:none;width:8px;height:32px;border-radius:8px;background:linear-gradient(var(--cyan),var(--violet))}
   .row .info{min-width:0}
@@ -546,21 +550,26 @@
     senarai.replaceChildren();
     if (bulanan.length) senarai.append(el('div', 'label tajuk-senarai', `${t('Semua perbelanjaan')} · ${bulanan.length} ${t('rekod')}`));
     if (!bulanan.length) senarai.append(el('div', 'kosong', t('Tiada rekod')));
-    for (const tarikh of new Set(bulanan.map(r => r.tarikh))) {
+    [...new Set(bulanan.map(r => r.tarikh))].forEach((tarikh, i) => {
       const kumpulan = bulanan.filter(r => r.tarikh === tarikh);
-      const kepala = el('div', 'day');
-      kepala.append(el('span', '', labelHari(tarikh)), el('span', 'num', 'RM ' + rm(tambah(kumpulan))));
-      senarai.append(kepala);
+      const hari = el('details', 'hari'), kepala = el('summary', 'day');
+      // Tiga tarikh teratas terbuka; pilihan pengguna diingati selagi aplikasi terbuka
+      hari.open = hariBuka.get(tarikh) ?? i < 3;
+      kepala.onclick = () => hariBuka.set(tarikh, !hari.open);
+      kepala.append(el('span', '', `${labelHari(tarikh)} · ${kumpulan.length} ${t('rekod')}`), el('span', 'num', 'RM ' + rm(tambah(kumpulan))));
+      hari.append(kepala);
+      senarai.append(hari);
       for (const r of kumpulan) {
         const baris = el('button', 'row');
         const info = el('div', 'info');
         info.append(el('b', '', r.nama), el('small', '', keterangan(r) + (r.kedai || r.koordinat ? ` · 📍 ${r.kedai || ''}` : '') + (r.resit ? ' · 📎' : '') + (r.catatan ? ` · 📝 ${r.catatan}` : '')));
         baris.append(el('div', 'dot'), info, el('div', 'num', rm(r.sen)));
         baris.onclick = () => bukaBorang(r);
-        senarai.append(baris);
+        hari.append(baris);
       }
-    }
+    });
   }
+  const hariBuka = new Map();  // tarikh → terbuka atau tidak, mengikut ketikan pengguna
 
   // Lokasi kedai: hanya dihantar ke Google bila pengguna sendiri membuka Maps
   let koordinat = '', permintaanLokasi = 0;
@@ -644,6 +653,7 @@
     if (edit) rekod[rekod.indexOf(edit)] = {...edit, ...baharu};
     else rekod.unshift(baharu);
     bulan = tarikh.slice(0, 7);  // tunjuk bulan tempat rekod itu berada
+    hariBuka.set(tarikh, true);
     lukis();
     if (tutup || dikemas) tutupBorang(); else kosongkan();
     toast(t(dikemas ? 'Rekod dikemas kini' : 'Belanja disimpan'));
