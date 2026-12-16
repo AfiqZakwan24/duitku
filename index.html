@@ -1405,6 +1405,20 @@
   });
   $('simpan').onclick = () => simpan(true);
   $('lagi').onclick = () => simpan(false);
+  // Ctrl+Enter (⌘ pada Mac) simpan; dengan Shift, simpan dan tambah lagi. Ditangkap awal supaya Enter biasa dalam medan tidak turut berjalan.
+  $('simpan').title = 'Ctrl+Enter';
+  $('lagi').title = 'Ctrl+Shift+Enter';
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !document.body.classList.contains('adding')) return;
+    if (Swal.isVisible() && !Swal.getPopup().classList.contains('swal2-toast')) return;  // dialog sedang dibuka
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;  // elak rekod berganda bila kekunci ditahan
+    const tambahLagi = e.shiftKey && !edit;
+    const sebelum = rekod.length;
+    simpan(!tambahLagi);
+    if (tambahLagi && rekod.length > sebelum) $('kotakAmaun').focus();
+  }, true);
   document.querySelectorAll('.soon').forEach(b => b.onclick = () => toast(t('Belum dibina dalam lakaran ini'), 'info'));
   $('bahasa').onclick = () => {
     bahasa = bahasa === 'en' ? 'ms' : 'en';
