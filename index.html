@@ -24,9 +24,12 @@
   :root[data-tema="terang"] .google{border:1px solid var(--line)}
   .log-masuk #temaMasuk{position:absolute;top:calc(12px + env(safe-area-inset-top));left:16px}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-  .screen{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;
+  body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  .screen{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;
     background:radial-gradient(circle at 80% 0,var(--sinar1) 0,transparent 45%),radial-gradient(circle at 0 30%,var(--sinar2) 0,transparent 40%),var(--latar)}
+  #kepala{flex:none;padding:env(safe-area-inset-top) 16px 0;min-height:calc(52px + env(safe-area-inset-top));background:var(--nav);border-bottom:1px solid var(--line)}
+  #kepala > div:last-child{display:flex;align-items:center}
+  body.adding #kepala{display:none}
   #tambah{display:none}
   body.adding #utama{display:none}
   body.adding #tambah{display:flex}
@@ -167,8 +170,8 @@
   .tambah-btn{position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom));width:60px;height:60px;border:0;border-radius:50%;
     font-size:30px;color:var(--atas-aksen);background:linear-gradient(135deg,var(--cyan),var(--violet));box-shadow:0 0 24px color-mix(in srgb,var(--cyan) 50%,transparent)}
   .tambah-btn span{display:none}
-  #utama .scroll{padding-bottom:90px}
-  .amount{text-align:center;margin:2px 0 6px}
+  #utama .scroll{padding-top:6px;padding-bottom:90px}
+  .amount{text-align:center;margin:8px 0 6px}
   .amount .num{font-size:42px;font-weight:700;color:var(--cyan)}
   .field{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:16px}
   .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
@@ -206,7 +209,8 @@
   .select2-container--default .select2-results__option--selected,.select2-container--default .select2-results__option[aria-selected=true]{background:color-mix(in srgb,var(--cyan) 13%,transparent);color:var(--cyan)}
   /* Laptop: menu di kiri, senarai di tengah, borang tambah belanja di kanan */
   @media (min-width:700px) and (min-height:500px){
-    body{display:grid;grid-template-columns:minmax(0,1fr)}
+    body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+    #kepala,body.adding #kepala{display:flex;grid-column:1/-1;padding-left:20px;padding-right:20px}
     body.adding{grid-template-columns:minmax(0,1fr) clamp(300px,32vw,370px)}
     #utama,body.adding #utama,body.adding #tambah{display:flex}
     #utama{flex-direction:row}
@@ -244,8 +248,8 @@
   .akaun div{min-width:0;overflow-wrap:anywhere}
   .akaun small{display:block;color:var(--muted);font-size:12px}
   .akaun button{flex:none;min-height:44px;padding:0 14px;border-radius:12px;font-size:13px;color:var(--merah)}
-  body.keluar{display:block;padding:0}
-  body.keluar #utama,body.keluar #tambah{display:none}
+  body.keluar{display:block;height:auto;overflow:auto;padding:0}
+  body.keluar #kepala,body.keluar #utama,body.keluar #tambah{display:none}
   body.keluar .log-masuk{display:flex}
 </style>
 </head>
@@ -263,9 +267,10 @@
   <small>Hidupkan Pengesahan 2 Langkah pada akaun Google anda untuk keselamatan.</small>
   </main>
 
+<header class="top" id="kepala"><div class="brand">DUIT<span>KU</span></div><div><button class="ghost status" id="statusSimpan"></button><button class="ghost" id="tema"></button><button class="ghost" id="bahasa"></button><button class="ghost" id="navTetapan" aria-label="Penyelenggaraan">⚙</button></div></header>
+
 <section class="screen" id="utama">
   <div class="scroll">
-    <div class="top"><div class="brand">DUIT<span>KU</span></div><div><button class="ghost status" id="statusSimpan"></button><button class="ghost" id="tema"></button><button class="ghost" id="bahasa"></button><button class="ghost" id="navTetapan" aria-label="Penyelenggaraan">⚙</button></div></div>
     <div class="bulan">
       <button class="ghost" id="sebelum">‹</button>
       <button class="ghost" id="namaBulan"></button>
@@ -361,8 +366,8 @@
 <section class="screen" id="tambah">
   <div class="scroll">
     <div class="top"><button class="ghost" id="tutup">✕ Tutup</button><div class="brand" id="tajukBorang"></div><button class="ghost buang" id="buang" hidden>Padam rekod</button></div>
-    <div class="amount" id="kotakAmaun" tabindex="0" aria-label="Amaun, taip nombor"><span class="label">RM</span> <span class="num" id="amaun">0.00</span></div>
     <input class="field" id="kenyataan" maxlength="80" placeholder="Kenyataan, cth. Sarapan Pagi" aria-label="Kenyataan">
+    <div class="amount" id="kotakAmaun" tabindex="0" aria-label="Amaun, taip nombor"><span class="label">RM</span> <span class="num" id="amaun">0.00</span></div>
     <input class="field kedai" id="kedai" list="senaraiKedai" maxlength="80" placeholder="Kedai / Lokasi (pilihan)" aria-label="Kedai / Lokasi">
     <datalist id="senaraiKedai"></datalist>
     <div class="lokasi">
@@ -436,7 +441,7 @@
   const t = teks => bahasa === 'en' && Object.hasOwn(EN, teks) ? EN[teks] : teks;
   const temaTerang = () => document.documentElement.dataset.tema === 'terang';
   const warna = nama => getComputedStyle(document.documentElement).getPropertyValue(nama).trim();
-  const dialog = opts => Swal.fire({background: warna('--panel'), color: warna('--text'), confirmButtonColor: '#6a4cf0', cancelButtonColor: temaTerang() ? '#6b7794' : '#2a3658', ...opts});
+  const dialog = opts => Swal.fire({heightAuto: false, background: warna('--panel'), color: warna('--text'), confirmButtonColor: '#6a4cf0', cancelButtonColor: temaTerang() ? '#6b7794' : '#2a3658', ...opts});
   const toast = (title, icon = 'success') => dialog({toast: true, position: 'top', icon, titleText: title, showConfirmButton: false, timer: 1800, timerProgressBar: true});
 
   // Simpan nilai asal sebelum apa-apa diterjemah
@@ -731,7 +736,7 @@
     const bank = Object.keys(AWAL);
     isiChips();
     const kategori = r ? r.kategori : kategoriPilihan()[0];
-    bankManual = !!r;  // rekod sedia ada: bank tidak berubah bila kategori ditukar
+    bankManual = false;  // bank ikut kategori sehingga pengguna memilih bank sendiri
     tekan('kategori', kategori);
     tekan('bank', r ? r.bank : bankKategori(kategori) || bank[0]);
     tekan('jenis', r ? r.jenis : Object.keys(KESAN)[0]);
@@ -750,8 +755,10 @@
     segarJenis();
     document.body.classList.add('adding');
     tunjukPilihan();
-    $('kotakAmaun').focus();
+    fokusMula();
   }
+  // Laptop terus ke Kenyataan; telefon ke amaun supaya papan kekunci tidak menutup pad nombor
+  const fokusMula = () => $(matchMedia('(min-width:700px) and (min-height:500px)').matches ? 'kenyataan' : 'kotakAmaun').focus();
   function tutupBorang() { edit = null; kosongkan(); document.body.classList.remove('adding'); }
 
   function simpan(tutup) {
@@ -798,12 +805,13 @@
   $('kotakAmaun').addEventListener('keydown', e => {
     if (/^\d$/.test(e.key)) taip(e.key);
     else if (e.key === 'Backspace') taip('⌫');
-    else if (e.key === 'Enter') $('kenyataan').focus();
+    else if (e.key === 'Enter') $('kenyataan').value.trim() ? simpan(true) : $('kenyataan').focus();
   });
   $('kenyataan').addEventListener('keydown', e => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     e.stopPropagation();
+    if (!sen) return $('kotakAmaun').focus();  // amaun belum diisi: teruskan ke amaun
     $('kenyataan').blur();
     simpan(true);
   });
@@ -978,7 +986,7 @@
           $('kLabelBank').firstElementChild.firstElementChild.textContent = t(pindah ? 'Daripada bank' : 'Bank');
         };
         pasangPilih('kKekerapan', 'kKategori', 'kJenis', 'kBank', 'kKe');
-        let manual = !!x;  // komitmen sedia ada: bank tidak berubah bila kategori ditukar
+        let manual = false;  // bank ikut kategori sehingga pengguna memilih bank sendiri
         jQuery('#kJenis').on('change', segarKe);
         jQuery('#kBank').on('select2:select', () => { manual = true; });
         jQuery('#kKategori').on('change', () => {
@@ -1536,7 +1544,7 @@
     const tambahLagi = e.shiftKey && !edit;
     const sebelum = rekod.length;
     simpan(!tambahLagi);
-    if (tambahLagi && rekod.length > sebelum) $('kotakAmaun').focus();
+    if (tambahLagi && rekod.length > sebelum) fokusMula();
   }, true);
   document.querySelectorAll('.soon').forEach(b => b.onclick = () => toast(t('Belum dibina dalam lakaran ini'), 'info'));
   $('bahasa').onclick = () => {
