@@ -176,8 +176,16 @@
     font-size:30px;color:var(--atas-aksen);background:linear-gradient(135deg,var(--cyan),var(--violet));box-shadow:0 0 24px color-mix(in srgb,var(--cyan) 50%,transparent)}
   .tambah-btn span{display:none}
   #utama .scroll{padding-top:6px;padding-bottom:90px}
-  .amount{text-align:center;margin:8px 0 6px}
-  .amount .num{font-size:42px;font-weight:700;color:var(--cyan)}
+  #tambah .scroll .label{display:block;margin:10px 2px 4px}
+  .amount{display:flex;align-items:center;gap:10px;padding:2px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .amount .label{margin:0 !important}
+  .amount .num{flex:1;min-width:0;width:100%;min-height:54px;border:0;background:none;text-align:right;font-size:32px;font-weight:700;color:var(--cyan)}
+  .amount:focus-within{border-color:var(--cyan)}
+  .amount .num:focus-visible{outline:none}
+  /* Telefon: pad nombor hanya muncul bila medan amaun dipilih */
+  #tambah .pad{display:none}
+  #tambah.pad-buka .pad{display:grid}
+  #tambah .resit{margin-top:0}
   .field{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:16px}
   .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
   .chips button{flex:none;min-height:40px;padding:0 16px;border-radius:22px;font-size:14px;color:var(--muted)}
@@ -225,17 +233,15 @@
     .nav .on{background:color-mix(in srgb,var(--cyan) 11%,transparent)}
     .tambah-btn{position:static;display:block;width:auto;height:46px;margin:14px 0 0 auto;padding:0 22px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:none}
     .tambah-btn span{display:inline}
-    #tambah .bottom .pad{display:none}
+    #tambah .bottom .pad,#tambah.pad-buka .bottom .pad{display:none}
     .baki{font-size:34px}
     .row .info{flex:1}
     .row:hover{border-color:color-mix(in srgb,var(--cyan) 40%,transparent)}
     #tambah{border-left:1px solid var(--line)}
     #tambah .top{justify-content:space-between}
     .chips{flex-wrap:wrap}
-    .amount{cursor:text;border:1px solid var(--line);border-radius:14px;margin:8px 0;padding:4px}
     .ke-atas{bottom:0;margin-left:auto}
     #senarai{padding-bottom:56px}
-    .amount:focus-visible{outline:2px solid var(--cyan)}
   }
   @media (min-width:1100px) and (min-height:500px){
     #utama .scroll{padding:20px 28px}
@@ -371,9 +377,12 @@
 <section class="screen" id="tambah">
   <div class="scroll">
     <div class="top"><button class="ghost" id="tutup">✕ Tutup</button><div class="brand" id="tajukBorang"></div><button class="ghost buang" id="buang" hidden>Padam rekod</button></div>
-    <input class="field" id="kenyataan" maxlength="80" placeholder="Kenyataan, cth. Sarapan Pagi" aria-label="Kenyataan">
-    <div class="amount" id="kotakAmaun" tabindex="0" aria-label="Amaun, taip nombor"><span class="label">RM</span> <span class="num" id="amaun">0.00</span></div>
-    <input class="field kedai" id="kedai" list="senaraiKedai" maxlength="80" placeholder="Kedai / Lokasi (pilihan)" aria-label="Kedai / Lokasi">
+    <label class="label" for="kenyataan">Kenyataan</label>
+    <input class="field" id="kenyataan" maxlength="80" placeholder="cth. Sarapan Pagi">
+    <label class="label" for="amaun">Amaun (RM)</label>
+    <div class="amount"><span class="label">RM</span><input class="num" id="amaun" type="text" inputmode="none" autocomplete="off" value="0.00"></div>
+    <label class="label" for="kedai">Kedai / Lokasi</label>
+    <input class="field" id="kedai" list="senaraiKedai" maxlength="80" placeholder="Kedai / Lokasi (pilihan)">
     <datalist id="senaraiKedai"></datalist>
     <div class="lokasi">
       <button type="button" id="lokasiSemasa">📍 Guna lokasi semasa</button>
@@ -381,9 +390,9 @@
       <a id="titikMaps" target="_blank" rel="noopener" hidden></a>
       <button type="button" id="buangTitik" aria-label="Buang lokasi" hidden>✕</button>
     </div>
-    <div class="label" style="margin-top:8px">Tarikh</div>
+    <div class="label">Tarikh</div>
     <input class="field" type="date" id="tarikh" lang="en-GB" aria-label="Tarikh">
-    <div class="label" style="margin-top:8px">Kategori</div>
+    <div class="label">Kategori</div>
     <div class="baris-pilih"><select class="field" id="kategori" aria-label="Kategori"></select><button type="button" class="baru" data-baru="kategori" aria-label="Tambah">+</button></div>
     <div class="label" id="labelBank">Bank</div>
     <div class="baris-pilih"><select class="field" id="bank" aria-label="Bank"></select><button type="button" class="baru" data-baru="bank" aria-label="Tambah">+</button></div>
@@ -393,6 +402,7 @@
       <div class="label">Ke bank</div>
       <div class="baris-pilih"><select class="field" id="ke" aria-label="Ke bank"></select><button type="button" class="baru" data-baru="bank" aria-label="Tambah">+</button></div>
     </div>
+    <div class="label">Resit</div>
     <label class="resit"><span id="teksResit"></span><input type="file" id="failResit" accept="image/*,application/pdf"></label>
     <a class="buka-resit" id="bukaResit" target="_blank" rel="noopener" hidden>Buka resit</a>
   </div>
@@ -415,6 +425,7 @@
   const rm = sen => (sen / 100).toLocaleString('en-MY', {minimumFractionDigits: 2});
   // Dua bahasa: teks asal Bahasa Melayu dijadikan kunci. Nilai yang disimpan kekal dalam BM.
   const EN = {
+    'Kenyataan': 'Description', 'Amaun (RM)': 'Amount (RM)', 'Kedai / Lokasi': 'Shop / Location', 'Resit': 'Receipt', 'cth. Sarapan Pagi': 'e.g. Breakfast',
     'Perbelanjaan bulan ini': 'Spending this month', 'Perbelanjaan': 'Spending', 'Tambah belanja': 'Add expense',
     'TAMBAH BELANJA': 'ADD EXPENSE', 'KEMASKINI': 'EDIT', 'Padam rekod': 'Delete record', 'Tarikh': 'Date',
     'Kembali ke bulan ini': 'Back to this month', 'Anda sedang mengemas kini': 'You are updating',
@@ -742,7 +753,7 @@
     $('kotakKe').hidden = !pindah;
     $('labelBank').textContent = t(pindah ? 'Daripada bank' : 'Bank');
   }
-  function kosongkan() { sen = 0; lampiran = null; koordinat = ''; permintaanLokasi++; $('kedai').value = ''; segarLokasi(); $('amaun').textContent = '0.00'; $('kenyataan').value = ''; segarResit(); }
+  function kosongkan() { sen = 0; lampiran = null; koordinat = ''; permintaanLokasi++; $('kedai').value = ''; segarLokasi(); $('amaun').value = '0.00'; $('kenyataan').value = ''; segarResit(); }
 
   function bukaBorang(r = null) {
     edit = r;
@@ -759,7 +770,7 @@
     tekan('ke', r && r.ke || bank[1] || bank[0]);
     if (r) {
       sen = r.sen;
-      $('amaun').textContent = rm(sen);
+      $('amaun').value = rm(sen);
       $('kenyataan').value = r.nama;
       $('kedai').value = r.kedai || '';
       koordinat = r.koordinat || '';
@@ -774,7 +785,9 @@
     fokusMula();
   }
   // Laptop terus ke Kenyataan; telefon ke amaun supaya papan kekunci tidak menutup pad nombor
-  const fokusMula = () => $(matchMedia('(min-width:700px) and (min-height:500px)').matches ? 'kenyataan' : 'kotakAmaun').focus();
+  const skrinLebar = () => matchMedia('(min-width:700px) and (min-height:500px)').matches;
+  // Komputer terus ke Kenyataan; telefon tidak memilih apa-apa, supaya pad nombor dan papan kekunci tidak muncul sendiri
+  const fokusMula = () => skrinLebar() ? $('kenyataan').focus() : document.activeElement.blur();
   function tutupBorang() { edit = null; kosongkan(); document.body.classList.remove('adding'); }
 
   function simpan(tutup) {
@@ -812,22 +825,37 @@
   function taip(k) {
     const next = k === '⌫' ? Math.floor(sen / 10) : Number(String(sen) + k);
     if (next <= 99999999) sen = next;
-    $('amaun').textContent = rm(sen);
+    $('amaun').value = rm(sen);
   }
   $('pad').addEventListener('click', e => {
     if (e.target.tagName === 'BUTTON') taip(e.target.textContent);
   });
   // Papan kekunci laptop: taip amaun, Enter untuk simpan
-  $('kotakAmaun').addEventListener('keydown', e => {
-    if (/^\d$/.test(e.key)) taip(e.key);
-    else if (e.key === 'Backspace') taip('⌫');
-    else if (e.key === 'Enter') $('kenyataan').value.trim() ? simpan(true) : $('kenyataan').focus();
+  // Amaun diisi mengikut sen: taip 500 menjadi 5.00. Berlaku untuk pad, papan kekunci dan tampal.
+  $('amaun').addEventListener('input', () => {
+    const baharu = Number($('amaun').value.replace(/\D/g, ''));
+    if (baharu <= 99999999) sen = baharu;
+    $('amaun').value = rm(sen);
+  });
+  const kursorHujung = () => setTimeout(() => $('amaun').setSelectionRange($('amaun').value.length, $('amaun').value.length));
+  $('amaun').addEventListener('click', kursorHujung);
+  $('amaun').addEventListener('focus', () => {
+    $('amaun').inputMode = skrinLebar() ? 'decimal' : 'none';  // telefon guna pad aplikasi, bukan papan kekunci
+    $('tambah').classList.add('pad-buka');
+    kursorHujung();
+  });
+  $('amaun').addEventListener('blur', () => $('tambah').classList.remove('pad-buka'));
+  $('pad').addEventListener('pointerdown', e => e.preventDefault());  // fokus kekal pada amaun semasa menekan pad
+  // Ketik di luar amaun menutup pad (Safari tidak sentiasa menghilangkan fokus sendiri)
+  $('tambah').addEventListener('pointerdown', e => { if (!e.target.closest('.amount, #pad, .save')) $('amaun').blur(); });
+  $('amaun').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) $('kenyataan').value.trim() ? simpan(true) : $('kenyataan').focus();
   });
   $('kenyataan').addEventListener('keydown', e => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     e.stopPropagation();
-    if (!sen) return $('kotakAmaun').focus();  // amaun belum diisi: teruskan ke amaun
+    if (!sen) return $('amaun').focus();  // amaun belum diisi: teruskan ke amaun
     $('kenyataan').blur();
     simpan(true);
   });
