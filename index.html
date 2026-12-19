@@ -31,6 +31,11 @@
   #kepala > div:last-child{display:flex;align-items:center}
   body.adding #kepala{display:none}
   #tambah{display:none}
+  #tambah .top{flex-wrap:wrap}
+  #tajukBorang{order:3;width:100%;margin:6px 0 18px;text-align:center;font-size:22px}
+  .baris-pilih{display:flex;gap:8px;margin:4px 0 6px}
+  .baris-pilih .select2-container{flex:1;min-width:0;margin-top:0}
+  .baris-pilih .baru{flex:none;width:46px;height:46px;border-radius:12px;font-size:20px;border-style:dashed;border-color:var(--cyan);color:var(--cyan)}
   body.adding #utama{display:none}
   body.adding #tambah{display:flex}
   .scroll{flex:1;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 16px}
@@ -379,14 +384,14 @@
     <div class="label" style="margin-top:8px">Tarikh</div>
     <input class="field" type="date" id="tarikh" lang="en-GB" aria-label="Tarikh">
     <div class="label" style="margin-top:8px">Kategori</div>
-    <div class="chips" id="kategori"><button aria-pressed="true">Makan</button><button>Minyak</button><button>Bil</button><button>Rumah</button><button>Peribadi</button></div>
+    <div class="baris-pilih"><select class="field" id="kategori" aria-label="Kategori"></select><button type="button" class="baru" data-baru="kategori" aria-label="Tambah">+</button></div>
     <div class="label" id="labelBank">Bank</div>
-    <div class="chips" id="bank"><button aria-pressed="true">Tunai</button><button>Maybank</button><button>BSN</button><button>TnG</button></div>
+    <div class="baris-pilih"><select class="field" id="bank" aria-label="Bank"></select><button type="button" class="baru" data-baru="bank" aria-label="Tambah">+</button></div>
     <div class="label">Jenis</div>
     <div class="chips" id="jenis"><button aria-pressed="true">Belanja</button><button>Simpanan</button><button>Pindahan</button></div>
     <div id="kotakKe" hidden>
       <div class="label">Ke bank</div>
-      <div class="chips" id="ke"><button>Tunai</button><button aria-pressed="true">Maybank</button><button>BSN</button><button>TnG</button></div>
+      <div class="baris-pilih"><select class="field" id="ke" aria-label="Ke bank"></select><button type="button" class="baru" data-baru="bank" aria-label="Tambah">+</button></div>
     </div>
     <label class="resit"><span id="teksResit"></span><input type="file" id="failResit" accept="image/*,application/pdf"></label>
     <a class="buka-resit" id="bukaResit" target="_blank" rel="noopener" hidden>Buka resit</a>
@@ -543,7 +548,7 @@
   const susun = senarai => [...senarai].sort((a, b) => t(a).localeCompare(t(b), bahasa, {sensitivity: 'base', numeric: true}));
   // Cip terpilih digulung ke dalam pandangan supaya tidak tersembunyi di hujung baris
   function tunjukPilihan() {
-    for (const id of ['kategori', 'bank', 'ke', 'jenis']) {
+    for (const id of ['jenis']) {
       const b = $(id).querySelector('[aria-pressed="true"]');
       if (!b) continue;
       const cip = b.getBoundingClientRect(), baris = $(id).getBoundingClientRect();
@@ -719,8 +724,11 @@
 
   // Borang tambah dan kemaskini
   let sen = 0, edit = null;
-  const pilihan = id => $(id).querySelector('[aria-pressed="true"]').dataset.v;
-  const tekan = (id, nilai) => $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === nilai));
+  // Kategori dan bank ialah dropdown; jenis kekal butang (cip)
+  const pilihan = id => $(id).tagName === 'SELECT' ? $(id).value : $(id).querySelector('[aria-pressed="true"]').dataset.v;
+  const tekan = (id, nilai) => $(id).tagName === 'SELECT'
+    ? void jQuery('#' + id).val(nilai).trigger('change.select2')
+    : $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === nilai));
   function segarJenis() {
     const pindah = KESAN[pilihan('jenis')] === 'pindah';
     $('kotakKe').hidden = !pindah;
@@ -823,16 +831,26 @@
         if (!nama) return;
         tekan(group.id, nama);
         segarJenis();
-        if (group.id === 'bank') bankManual = true;
-        if (group.id === 'kategori') bankIkutKategori(nama);
       });
       return;
     }
     tekan(group.id, e.target.dataset.v);
     if (group.id === 'jenis') segarJenis();
-    if (group.id === 'bank') bankManual = true;
-    if (group.id === 'kategori') bankIkutKategori(e.target.dataset.v);
   }));
+
+  function pasangBorangPilih() {
+    jQuery('#kategori, #bank, #ke').select2({width: '100%', minimumResultsForSearch: 8});
+    jQuery('#kategori').on('select2:select', () => bankIkutKategori(pilihan('kategori')));
+    jQuery('#bank').on('select2:select', () => { bankManual = true; });
+    document.querySelectorAll('.baris-pilih .baru').forEach(b => b.onclick = async () => {
+      const id = b.parentElement.querySelector('select').id;
+      const nama = await borangTetapan(b.dataset.baru);  // item baharu terus dipilih, tanpa menutup borang
+      if (!nama) return;
+      tekan(id, nama);
+      if (id === 'bank') bankManual = true;
+      if (id === 'kategori') bankIkutKategori(nama);
+    });
+  }
 
   // Pilihan bulan
   function tukarBulan(b) {
@@ -925,7 +943,7 @@
   const medan = (label, html) => { const tag = html.startsWith('<select') ? 'div' : 'label'; return `<${tag} class="medan"><span>${t(label)}</span>${html}</${tag}>`; };
   const selamat = teks => teks.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const opsyen = (id, senarai) => `<select class="field" id="${id}">${senarai.map(v => `<option value="${selamat(v)}">${selamat(t(v))}</option>`).join('')}</select>`;
-  const nilaiChips = id => [...$(id).querySelectorAll('button[data-v]')].map(b => b.dataset.v);
+  const nilaiChips = id => [...$(id).options].map(o => o.value);
 
   // Pautan acara Google Calendar: pengguna sendiri yang menekan Simpan di sana.
   // Hanya nama komitmen dihantar, tanpa amaun atau bank.
@@ -1382,19 +1400,24 @@
 
   // Pilihan dalam borang belanja dibina semula daripada senarai semasa
   function isiChips() {
-    for (const [id, senarai] of [['kategori', susun(kategoriPilihan(edit?.kategori))], ['bank', susun(Object.keys(AWAL))], ['ke', susun(Object.keys(AWAL))], ['jenis', susun(Object.keys(KESAN))]]) {
-      const dipilih = $(id).querySelector('[aria-pressed="true"]')?.dataset.v;
-      $(id).replaceChildren(...senarai.map(nama => {
-        const b = el('button', '', t(nama));
-        b.dataset.v = nama;
-        return b;
-      }));
+    for (const [id, senarai] of [['kategori', susun(kategoriPilihan(edit?.kategori))], ['bank', susun(Object.keys(AWAL))], ['ke', susun(Object.keys(AWAL))]]) {
+      const pilih = $(id), dipilih = pilih.value, tanda = JSON.stringify([bahasa, senarai]);
+      if (pilih.dataset.tanda === tanda) continue;
+      pilih.replaceChildren(...senarai.map(nama => new Option(t(nama), nama)));
+      pilih.dataset.tanda = tanda;
       tekan(id, senarai.includes(dipilih) ? dipilih : senarai[0]);
-      const baru = el('button', 'baru', '+');
-      baru.setAttribute('aria-label', t('Tambah'));
-      baru.dataset.baru = id === 'ke' ? 'bank' : id;
-      $(id).append(baru);
     }
+    const senarai = susun(Object.keys(KESAN)), dipilih = $('jenis').querySelector('[aria-pressed="true"]')?.dataset.v;
+    $('jenis').replaceChildren(...senarai.map(nama => {
+      const b = el('button', '', t(nama));
+      b.dataset.v = nama;
+      return b;
+    }));
+    tekan('jenis', senarai.includes(dipilih) ? dipilih : senarai[0]);
+    const baru = el('button', 'baru', '+');
+    baru.setAttribute('aria-label', t('Tambah'));
+    baru.dataset.baru = 'jenis';
+    $('jenis').append(baru);
   }
 
   // Tukar nama turut mengemas kini rekod dan komitmen yang menggunakannya
@@ -1528,7 +1551,7 @@
   $('buka').onclick = () => bukaBorang();
   $('tutup').onclick = tutupBorang;
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !Swal.isVisible() && document.body.classList.contains('adding')) tutupBorang();
+    if (e.key === 'Escape' && !e.defaultPrevented && !Swal.isVisible() && document.body.classList.contains('adding')) tutupBorang();
   });
   $('simpan').onclick = () => simpan(true);
   $('lagi').onclick = () => simpan(false);
@@ -1558,6 +1581,7 @@
 
   pasangTarikh($('tarikh'));
   pasangTapis();
+  pasangBorangPilih();
   terjemah();
   segarResit();
   lukis();
