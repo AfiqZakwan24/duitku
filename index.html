@@ -134,6 +134,8 @@
   .lokasi button,.lokasi a{min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--cyan);text-decoration:none}
   .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
   .tajuk-senarai{margin:18px 4px 6px}
+  .nota{margin:0 4px;font-size:13px;color:var(--muted)}
+  .semak small{display:block;color:var(--muted);font-size:12px}
   /* Telefon: satu kad bagi setiap hari, rekod disusun sebagai baris */
   .hari{margin-bottom:10px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
   .hari .day{margin:0;min-height:46px}
@@ -388,6 +390,12 @@
         <div id="tJenis"></div>
         <button class="tambah-kom" data-tambah="jenis">Tambah</button>
       </details>
+      <details class="lipat" data-seksyen="import" open>
+        <summary class="label">Import data</summary>
+        <p class="nota">Pindahkan rekod daripada Excel mengikut susun atur templat: tarikh di atas, kemudian Kenyataan, Kategori dan Amaun.</p>
+        <button class="tambah-kom" id="importExcel">Pilih fail Excel</button>
+        <input type="file" id="failImport" accept=".xlsx" hidden>
+      </details>
     </div>
     <button class="ke-atas" id="keAtas" aria-label="Naik ke atas" hidden>↑</button>
   </div>
@@ -447,6 +455,7 @@
   const rm = sen => (sen / 100).toLocaleString('en-MY', {minimumFractionDigits: 2});
   // Dua bahasa: teks asal Bahasa Melayu dijadikan kunci. Nilai yang disimpan kekal dalam BM.
   const EN = {
+    'Import data': 'Import data', 'Pilih fail Excel': 'Choose Excel file', 'Pindahkan rekod daripada Excel mengikut susun atur templat: tarikh di atas, kemudian Kenyataan, Kategori dan Amaun.': 'Move records from Excel in the template layout: the date on top, then Description, Category and Amount.',
     'Kenyataan': 'Description', 'Amaun (RM)': 'Amount (RM)', 'Kedai / Lokasi': 'Shop / Location', 'Resit': 'Receipt', 'cth. Sarapan Pagi': 'e.g. Breakfast',
     'Perbelanjaan bulan ini': 'Spending this month', 'Perbelanjaan': 'Spending', 'Tambah belanja': 'Add expense',
     'TAMBAH BELANJA': 'ADD EXPENSE', 'KEMASKINI': 'EDIT', 'Padam rekod': 'Delete record', 'Tarikh': 'Date',
@@ -1591,6 +1600,119 @@
     d.addEventListener('toggle', () => localStorage.setItem(kunci, d.open ? '0' : '1'));
   });
   document.querySelectorAll('[data-tambah]').forEach(b => b.onclick = () => borangTetapan(b.dataset.tambah));
+
+  // ---------- Import daripada Excel (susun atur templat, atau muat turun DuitKu sendiri) ----------
+  // Fail dibaca dalam pelayar sahaja. Lajur setiap hari: Kenyataan, Kategori, [Bank], Amaun; tarikh di atas kepala lajur.
+  Object.assign(EN, {
+    'Membaca fail': 'Reading the file', 'Tidak dapat membaca fail ini.': 'This file could not be read.',
+    'Tiada rekod ditemui. Pastikan fail mengikut susun atur templat.': 'No records found. Make sure the file follows the template layout.',
+    'Import rekod': 'Import records', 'Bank untuk rekod tanpa bank': 'Bank for records without a bank', 'Import': 'Import',
+    'Kategori yang mempunyai bank lalai akan menggunakan bank itu.': 'Categories with a default bank use that bank.',
+    'Pilih sekurang-kurangnya satu helaian.': 'Choose at least one sheet.', 'rekod diimport': 'records imported', 'sudah ada, dilangkau': 'already present, skipped',
+    'Tiada rekod baharu': 'No new records', 'baris tidak lengkap dilangkau': 'incomplete rows skipped',
+  });
+  const kecil = v => v.trim().toLowerCase();
+  const nilaiSel = c => { const v = c.value; return v && typeof v === 'object' && !(v instanceof Date) ? v.richText ? v.richText.map(x => x.text).join('') : v.result ?? v.text ?? null : v; };
+  const teksSel = c => String(nilaiSel(c) ?? '').trim();
+
+  function bacaHelaian(ws) {
+    const hasil = [];
+    let tidakLengkap = 0;
+    ws.eachRow(baris => baris.eachCell(sel => {
+      const b = sel.row, l = sel.col, di = (r, j) => ws.getCell(r, l + j);
+      if (!['kenyataan', 'description'].includes(kecil(teksSel(sel))) || !['kategori', 'category'].includes(kecil(teksSel(di(b, 1))))) return;
+      const adaBank = kecil(teksSel(di(b, 2))) === 'bank', lajurAmaun = adaBank ? 3 : 2;
+      const tarikh = b > 1 ? nilaiSel(di(b - 1, 0)) : null;
+      if (!(tarikh instanceof Date)) return;
+      for (let r = b + 1; r <= ws.rowCount; r++) {
+        const amaunSel = di(r, lajurAmaun), nama = teksSel(di(r, 0)), kategori = teksSel(di(r, 1)), amaun = nilaiSel(amaunSel);
+        // Berhenti pada baris jumlah (formula SUM) atau kepala blok seterusnya
+        if (/^SUM\(/i.test(amaunSel.formula || '') && !nama && !kategori) break;
+        if (nilaiSel(di(r, 0)) instanceof Date || ['kenyataan', 'description'].includes(kecil(nama))) break;
+        const sen = Math.round(Number(amaun) * 100);
+        if (!nama && !(sen > 0)) continue;  // baris kosong
+        if (!nama || !(sen > 0) || sen > 99999999) { tidakLengkap++; continue; }
+        hasil.push({tarikh: tarikh.toISOString().slice(0, 10), nama: nama.slice(0, 80), kategori: kategori.slice(0, 30), bank: adaBank ? teksSel(di(r, 2)) : '', sen});
+      }
+    }));
+    return {nama: ws.name, rekod: hasil, tidakLengkap};
+  }
+
+  // Padankan dengan nama sedia ada (huruf besar/kecil atau nama terjemahan); jika tiada, guna nama daripada fail
+  const padanNama = (senarai, nama) => senarai.find(x => kecil(x) === kecil(nama) || kecil(t(x)) === kecil(nama));
+
+  function masukkanImport(baris, bankLalai) {
+    const kunci = r => [r.tarikh, kecil(r.nama), r.sen, kecil(r.kategori)].join('|');
+    const sediaAda = {};
+    for (const r of rekod) sediaAda[kunci(r)] = (sediaAda[kunci(r)] || 0) + 1;
+    const bankSedia = nama => {
+      let b = padanNama(Object.keys(AWAL), nama);
+      if (!b) { b = nama.slice(0, 30); AWAL[b] = 0; }
+      return b;
+    };
+    let ditambah = 0, berganda = 0;
+    for (const x of baris) {
+      let {tarikh, nama, sen} = x, kedai = '', jenis = Object.keys(KESAN).find(j => KESAN[j] === 'tolak') || Object.keys(KESAN)[0];
+      // Muat turun DuitKu menambah "(Jenis)" dan "@ kedai" pada kenyataan
+      const hujung = nama.match(/\s*\(([^()]+)\)$/), jenisHujung = hujung && padanNama(Object.keys(KESAN), hujung[1]);
+      if (jenisHujung) { jenis = jenisHujung; nama = nama.slice(0, hujung.index); }
+      const lokasi = nama.match(/^(.+?) @ (.+)$/);
+      if (lokasi) [, nama, kedai] = lokasi;
+      const namaKategori = x.kategori || 'Lain-lain';
+      let kategori = padanNama(KATEGORI, namaKategori);
+      if (!kategori) { KATEGORI.push(namaKategori); kategori = namaKategori; }
+      const k = kunci({tarikh, nama, sen, kategori});
+      if (sediaAda[k] > 0) { sediaAda[k]--; berganda++; continue; }
+      const [dari, ke] = x.bank.split('→').map(v => v.trim());
+      const bank = dari ? bankSedia(dari) : bankKategori(kategori) || bankLalai;
+      const pindah = KESAN[jenis] === 'pindah' && ke;
+      if (KESAN[jenis] === 'pindah' && !ke) jenis = Object.keys(KESAN).find(j => KESAN[j] === 'tolak') || jenis;
+      rekod.unshift({...contoh(tarikh, nama, kategori, bank, sen, jenis, pindah ? bankSedia(ke) : null), kedai});
+      ditambah++;
+    }
+    return {ditambah, berganda};
+  }
+
+  async function importExcel(failExcel) {
+    dialog({title: t('Membaca fail'), allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading()});
+    let helaian;
+    try {
+      await muat('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+      const buku = new ExcelJS.Workbook();
+      await buku.xlsx.load(await failExcel.arrayBuffer());
+      helaian = buku.worksheets.map(bacaHelaian).filter(h => h.rekod.length);
+    } catch (e) {
+      console.error(e.message);
+      return dialog({icon: 'error', title: t('Tidak dapat membaca fail ini.')});
+    }
+    if (!helaian.length) return dialog({icon: 'info', title: t('Tiada rekod ditemui. Pastikan fail mengikut susun atur templat.')});
+    const bulanDi = h => [...new Set(h.rekod.map(r => r.tarikh.slice(0, 7)))].sort().map(b => b.split('-').reverse().join('/')).join(', ');
+    const hasil = await dialog({
+      title: t('Import rekod'),
+      html: helaian.map((h, i) => `<label class="semak"><input type="checkbox" data-helaian="${i}" checked><span><b>${selamat(h.nama)}</b><small>${h.rekod.length} ${t('rekod')} · RM ${rm(tambah(h.rekod))} · ${bulanDi(h)}${h.tidakLengkap ? ` · ${h.tidakLengkap} ${t('baris tidak lengkap dilangkau')}` : ''}</small></span></label>`).join('')
+        + medan('Bank untuk rekod tanpa bank', opsyen('iBank', susun(Object.keys(AWAL))))
+        + `<p class="nota">${t('Kategori yang mempunyai bank lalai akan menggunakan bank itu.')}</p>`,
+      didOpen: () => pasangPilih('iBank'),
+      preConfirm: () => {
+        const dipilih = [...Swal.getPopup().querySelectorAll('[data-helaian]:checked')].map(c => helaian[c.dataset.helaian]);
+        if (!dipilih.length) return Swal.showValidationMessage(t('Pilih sekurang-kurangnya satu helaian.'));
+        return {baris: dipilih.flatMap(h => h.rekod), bank: $('iBank').value};
+      },
+      showCancelButton: true, confirmButtonText: t('Import'), cancelButtonText: t('Batal'),
+    });
+    if (!hasil.isConfirmed) return;
+    const {ditambah, berganda} = masukkanImport(hasil.value.baris, hasil.value.bank);
+    if (ditambah) bulan = hasil.value.baris.map(r => r.tarikh.slice(0, 7)).sort().pop();
+    lukis();
+    const mesej = (ditambah ? `${ditambah} ${t('rekod diimport')}` : t('Tiada rekod baharu')) + (berganda ? ` · ${berganda} ${t('sudah ada, dilangkau')}` : '');
+    toast(mesej);
+  }
+  $('importExcel').onclick = () => $('failImport').click();
+  $('failImport').onchange = () => {
+    const f = $('failImport').files[0];
+    $('failImport').value = '';
+    if (f) importExcel(f);
+  };
 
   function halaman(nama) {
     if (document.body.classList.contains('adding')) tutupBorang();
