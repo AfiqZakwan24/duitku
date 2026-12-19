@@ -495,8 +495,12 @@
     inp.addEventListener('click', () => inp.showPicker?.());
     segar();
   }
-  // Select2 untuk pilihan dalam dialog
-  const pasangPilih = (...ids) => ids.forEach(id => jQuery('#' + id).select2({width: '100%', dropdownParent: jQuery(Swal.getPopup()), minimumResultsForSearch: 8}));
+  // Select2 untuk pilihan dalam dialog. Senarai tetap (kekerapan, jenis) tidak perlu kotak carian.
+  const pasangPilih = (...ids) => ids.forEach(id => jQuery('#' + id).select2({width: '100%', dropdownParent: jQuery(Swal.getPopup()), minimumResultsForSearch: ['kKekerapan', 'kJenis', 'tKesan'].includes(id) ? Infinity : 0}));
+  // Komputer: kursor terus ke kotak carian. Telefon: hanya bila diketik, supaya papan kekunci tidak terus muncul.
+  jQuery(document).on('select2:open', () => {
+    if (matchMedia('(pointer: fine)').matches) document.querySelector('.select2-container--open .select2-search__field')?.focus();
+  });
 
   // Butang memaparkan mod yang akan dipilih bila diketik
   function segarTema() {
@@ -839,7 +843,7 @@
   }));
 
   function pasangBorangPilih() {
-    jQuery('#kategori, #bank, #ke').select2({width: '100%', minimumResultsForSearch: 8});
+    jQuery('#kategori, #bank, #ke').select2({width: '100%', minimumResultsForSearch: 0});
     jQuery('#kategori').on('select2:select', () => bankIkutKategori(pilihan('kategori')));
     jQuery('#bank').on('select2:select', () => { bankManual = true; });
     document.querySelectorAll('.baris-pilih .baru').forEach(b => b.onclick = async () => {
