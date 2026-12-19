@@ -1627,7 +1627,7 @@
     'Pilih sekurang-kurangnya satu helaian.': 'Choose at least one sheet.', 'rekod diimport': 'records imported', 'sudah ada, dilangkau': 'already present, skipped',
     'baris tidak lengkap dilangkau': 'incomplete rows skipped', 'Semak sebelum import': 'Review before importing', 'Pilih bulan (helaian)': 'Choose month (sheet)',
     'rekod dipilih': 'records selected', 'sudah ada': 'already present', 'Kategori baharu': 'New categories', 'Bank baharu': 'New banks',
-    'Sahkan import': 'Confirm import', 'Kategori tidak sepadan': 'Unmatched categories', 'Tambah baharu': 'Add as new', 'Tiada rekod dipilih.': 'No records selected.',
+    'Sahkan import': 'Confirm import', 'Kategori baharu: pilih bank': 'New categories: choose a bank', 'Tiada rekod dipilih.': 'No records selected.',
   });
   const kecil = v => v.trim().toLowerCase();
   const nilaiSel = c => { const v = c.value; return v && typeof v === 'object' && !(v instanceof Date) ? v.richText ? v.richText.map(x => x.text).join('') : v.result ?? v.text ?? null : v; };
@@ -1660,7 +1660,7 @@
   const padanNama = (senarai, nama) => senarai.find(x => [x, Object.hasOwn(EN, x) ? EN[x] : x].some(v => kecil(v) === kecil(nama)));
 
   // Sediakan rekod untuk disemak. Tiada apa diubah sehingga pengguna mengesahkan.
-  function sediakanImport(baris, bankLalai, petaKategori = {}) {
+  function sediakanImport(baris, bankLalai, pilihanBank = {}) {
     const kunci = r => [r.tarikh, kecil(r.nama), r.sen, kecil(r.kategori)].join('|');
     const sediaAda = {};
     for (const r of rekod) sediaAda[kunci(r)] = (sediaAda[kunci(r)] || 0) + 1;
@@ -1679,12 +1679,13 @@
       if (jenisHujung) { jenis = jenisHujung; nama = nama.slice(0, hujung.index); }
       const lokasi = nama.match(/^(.+?) @ (.+)$/);
       if (lokasi) [, nama, kedai] = lokasi;
-      // Kategori dipadankan dengan yang sedia ada; jika tiada, ikut pilihan pengguna atau ditambah sebagai baharu
+      // Kategori dipadankan dengan yang sedia ada; jika tiada, ditambah sebagai baharu dengan bank pilihan pengguna
       const namaAsal = x.kategori || 'Lain-lain', sepadan = padanNama(KATEGORI, namaAsal);
       const tidakSepadan = sepadan ? null : namaAsal;
-      const kategori = sepadan || petaKategori[kecil(namaAsal)] || namaAtauBaharu(KATEGORI, kategoriBaharu, namaAsal);
+      const kategori = sepadan || namaAtauBaharu(KATEGORI, kategoriBaharu, namaAsal);
+      const bankBaru = sepadan ? null : pilihanBank[kecil(namaAsal)] || bankLalai;
       const [dari, keAsal] = x.bank.split('→').map(v => v.trim());
-      const bank = dari ? namaAtauBaharu(Object.keys(AWAL), bankBaharu, dari) : bankKategori(kategori) || bankLalai;
+      const bank = dari ? namaAtauBaharu(Object.keys(AWAL), bankBaharu, dari) : bankKategori(kategori) || bankBaru || bankLalai;
       let ke = null;
       if (KESAN[jenis] === 'pindah') {
         if (keAsal) ke = namaAtauBaharu(Object.keys(AWAL), bankBaharu, keAsal);
@@ -1693,13 +1694,14 @@
       const data = {...contoh(tarikh, nama, kategori, bank, sen, jenis, ke), kedai};
       const k = kunci(data), berganda = sediaAda[k] > 0;
       if (berganda) sediaAda[k]--;
-      return {asal: x, data, berganda, tidakSepadan};
+      return {asal: x, data, berganda, tidakSepadan, bankBaru};
     });
   }
 
   function masukkanImport(senarai) {
-    for (const {data} of senarai) {
+    for (const {data, bankBaru} of senarai) {
       if (!KATEGORI.includes(data.kategori)) KATEGORI.push(data.kategori);
+      if (bankBaru) BANK_KATEGORI[data.kategori] = bankBaru;  // bank pilihan menjadi bank lalai kategori baharu
       for (const b of [data.bank, data.ke]) if (b && !Object.hasOwn(AWAL, b)) AWAL[b] = 0;
       rekod.unshift(data);
     }
@@ -1708,14 +1710,14 @@
   // Pilih bulan (helaian), semak setiap rekod, kemudian sahkan
   async function semakImport(helaian) {
     const dibuang = new Set();  // rekod yang pengguna nyahtanda
-    const petaKategori = {};  // kategori dalam fail yang tidak sepadan → kategori sedia ada pilihan pengguna
+    const pilihanBank = {};  // kategori baharu → bank pilihan pengguna
     let senarai = [];
     const dipilih = () => senarai.filter(x => !x.berganda && !dibuang.has(x.asal));
     const bulanDi = h => [...new Set(h.rekod.map(r => r.tarikh.slice(0, 7)))].sort().map(namaBulan).join(', ');
     const lukisPratonton = () => {
       const popup = Swal.getPopup();
       const baris = [...popup.querySelectorAll('[data-helaian]:checked')].flatMap(c => helaian[c.dataset.helaian].rekod).sort((a, b) => a.tarikh.localeCompare(b.tarikh));
-      senarai = sediakanImport(baris, $('iBank').value, petaKategori);
+      senarai = sediakanImport(baris, $('iBank').value, pilihanBank);
       lukisPadanan();
       $('iSenarai').replaceChildren(...senarai.map(x => {
         const r = x.data, label = el('label', 'semak imp' + (x.berganda ? ' ada' : '')), kotak = el('input'), info = el('span'), teks = el('span', 'info');
@@ -1738,24 +1740,24 @@
         bilangan[k] = (bilangan[k] || 0) + 1;
         nama[k] ||= x.tidakSepadan;
       }
-      const kunci = Object.keys(bilangan).sort(), bekas = $('iKat'), tanda = JSON.stringify(kunci.map(k => [k, bilangan[k]]));
+      const kunci = Object.keys(bilangan).sort(), bekas = $('iKat'), tanda = JSON.stringify([$('iBank').value, ...kunci.map(k => [k, bilangan[k]])]);
       $('iKatTajuk').hidden = bekas.hidden = !kunci.length;
-      $('iKatTajuk').textContent = `${t('Kategori tidak sepadan')} (${kunci.length})`;
+      $('iKatTajuk').textContent = `${t('Kategori baharu: pilih bank')} (${kunci.length})`;
       if (bekas.dataset.tanda === tanda) return;
       bekas.dataset.tanda = tanda;
       bekas.replaceChildren(...kunci.map((k, i) => {
         const baris = el('div', 'imp-kat'), label = el('span'), pilih = el('select', 'field');
         label.append(el('b', '', nama[k]), el('small', '', `${bilangan[k]} ${t('rekod')}`));
         pilih.id = 'iKat' + i;
-        pilih.setAttribute('aria-label', `${t('Kategori')}: ${nama[k]}`);
-        pilih.append(new Option(`+ ${t('Tambah baharu')}`, ''), ...susun(KATEGORI).map(v => new Option(t(v), v)));
-        pilih.value = petaKategori[k] || '';
+        pilih.setAttribute('aria-label', `${t('Bank')}: ${nama[k]}`);
+        pilih.append(...susun(Object.keys(AWAL)).map(v => new Option(t(v), v)));
+        pilih.value = pilihanBank[k] || $('iBank').value;
         baris.append(label, pilih);
         return baris;
       }));
       kunci.forEach((k, i) => {
         pasangPilih('iKat' + i);
-        jQuery('#iKat' + i).on('change', () => { petaKategori[k] = $('iKat' + i).value; lukisPratonton(); });
+        jQuery('#iKat' + i).on('change', () => { pilihanBank[k] = $('iKat' + i).value; lukisPratonton(); });
       });
     };
     const segarJumlah = () => {
