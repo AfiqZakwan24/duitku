@@ -133,7 +133,18 @@
   .lokasi{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
   .lokasi button,.lokasi a{min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--cyan);text-decoration:none}
   .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
-  .tajuk-senarai{margin:18px 4px 0}
+  .tajuk-senarai{margin:18px 4px 6px}
+  /* Telefon: satu kad bagi setiap hari, rekod disusun sebagai baris */
+  .hari{margin-bottom:10px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+  .hari .day{margin:0;min-height:46px}
+  .rekod{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nama amaun" "meta amaun" "lain amaun";align-content:center;column-gap:12px;width:100%;min-width:0;text-align:left;padding:9px 0;background:none;border:0;border-top:1px solid var(--line)}
+  .rekod b,.rekod small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rekod b{grid-area:nama;font-size:14px;font-weight:600}
+  .rekod .num{grid-area:amaun;align-self:center;font-weight:600}
+  .rekod .meta{grid-area:meta;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rekod .meta span + span::before{content:" · "}
+  .rekod small{grid-area:lain;color:var(--muted);font-size:12px}
+  .rekod small:empty{display:none}
   .tapis{margin:6px 0 10px;border:1px solid var(--line);border-radius:14px;padding:0 12px}
   .tapis summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer;list-style:none;font-size:13px;color:var(--muted)}
   .tapis summary::-webkit-details-marker{display:none}
@@ -242,6 +253,17 @@
     .chips{flex-wrap:wrap}
     .ke-atas{bottom:0;margin-left:auto}
     #senarai{padding-bottom:56px}
+    /* Laptop: setiap rekod sebagai kad dalam grid */
+    .hari{padding:0;border:0;background:none}
+    .hari .isi{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+    .rekod{grid-template-columns:minmax(0,1fr);grid-template-areas:"nama" "amaun" "meta" "lain";align-content:start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+    .rekod:hover{border-color:var(--cyan)}
+    .rekod .num{margin:4px 0 8px;font-size:22px}
+    .rekod .num::before{content:"RM "}
+    .rekod .meta{display:flex;flex-wrap:wrap;gap:4px;white-space:normal}
+    .rekod .meta span{padding:2px 8px;border-radius:8px;background:color-mix(in srgb,var(--text) 8%,transparent)}
+    .rekod .meta span + span::before{content:none}
+    .rekod small{margin-top:8px}
   }
   @media (min-width:1100px) and (min-height:500px){
     #utama .scroll{padding:20px 28px}
@@ -657,14 +679,19 @@
       kepala.append(el('span', '', `${labelHari(tarikh)} · ${kumpulan.length} ${t('rekod')}`), el('span', 'num', 'RM ' + rm(tambah(kumpulan))));
       hari.append(kepala);
       senarai.append(hari);
+      const isi = el('div', 'isi');
       for (const r of kumpulan) {
-        const baris = el('button', 'row');
-        const info = el('div', 'info');
-        info.append(el('b', '', r.nama), el('small', '', keterangan(r) + (r.kedai || r.koordinat ? ` · 📍 ${r.kedai || ''}` : '') + (r.resit ? ' · 📎' : '') + (r.catatan ? ` · 📝 ${r.catatan}` : '')));
-        baris.append(el('div', 'dot'), info, el('div', 'num', rm(r.sen)));
-        baris.onclick = () => bukaBorang(r);
-        hari.append(baris);
+        const kad = el('button', 'rekod');
+        const meta = el('span', 'meta');
+        const bank = KESAN[r.jenis] === 'pindah' ? `${t(r.bank)} → ${t(r.ke)}` : t(r.bank);
+        meta.append(el('span', '', t(r.kategori)), el('span', '', bank));
+        if (KESAN[r.jenis] === 'tambah') meta.append(el('span', '', t(r.jenis)));
+        const lain = [r.kedai || r.koordinat ? `📍 ${r.kedai || ''}` : '', r.resit ? '📎' : '', r.catatan ? `📝 ${r.catatan}` : ''].filter(Boolean).join(' · ');
+        kad.append(el('b', '', r.nama), el('span', 'num', rm(r.sen)), meta, el('small', '', lain));
+        kad.onclick = () => bukaBorang(r);
+        isi.append(kad);
       }
+      hari.append(isi);
     });
   }
   const hariBuka = new Map();  // tarikh → terbuka atau tidak, mengikut ketikan pengguna
