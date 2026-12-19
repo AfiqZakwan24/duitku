@@ -205,6 +205,9 @@ function simpanSekarang() {
   });
   return rantaian;
 }
+// ----- DIKOMEN: simpan senyap di belakang (versi lama) -----
+// Untuk membukanya semula: nyahkomen blok ini, dan buang jadualSimpan() baharu di bawah serta semakan adaPerubahan() dalam toast() (index.html).
+/*
 // Dipanggil setiap kali paparan dilukis semula; hanya fail yang berubah dimuat naik
 function jadualSimpan() {
   if (!sedia) return;
@@ -213,10 +216,59 @@ function jadualSimpan() {
   if (token) pemasa = setTimeout(simpanSekarang, 600);
   else paparStatus('tamat');
 }
+*/
+
+// Ada apa-apa yang belum sampai ke Google Drive?
+function adaPerubahan() {
+  if (!sedia) return false;
+  if (rekod.some(r => !r.id || (r.fail && !r.resitId) || (r.resitId && r.resitLokasi !== `${r.tarikh.slice(0, 7)}/${r.kategori}`))) return true;
+  if (fail['tetapan.json']?.asas !== isiTetapan()) return true;
+  const bulanSemua = new Set([...rekod.map(r => r.tarikh.slice(0, 7)), ...Object.keys(fail).filter(n => n !== 'tetapan.json').map(n => n.slice(0, 7))]);
+  for (const b of bulanSemua) {
+    const maklumat = fail[namaData(b)], isi = isiBulan(b);
+    if (maklumat ? maklumat.asas !== isi : isi !== '{"rekod":[]}') return true;
+  }
+  const kini = new Set(rekod.map(r => r.resitId).filter(Boolean));
+  return [...resitDirujuk].some(id => !kini.has(id));
+}
+
+let sedangPapar = false, mesejSiap = '';  // mesejSiap: toast yang ditangguhkan sehingga benar-benar disimpan
+// Dipanggil setiap kali paparan dilukis semula; hanya bertindak bila ada perubahan
+function jadualSimpan() {
+  if (!sedia || !adaPerubahan()) return;
+  belumSimpan = true;
+  clearTimeout(pemasa);
+  pemasa = setTimeout(simpanDenganLoading, 0);
+}
+// Skrin ditahan dengan loading sehingga Google Drive mengesahkan simpanan
+async function simpanDenganLoading() {
+  if (sedangPapar) return;
+  sedangPapar = true;
+  const keadaan = () => $('statusSimpan').dataset.keadaan;
+  if (token) {
+    const mula = Date.now(), terlaluLama = () => Date.now() - mula > 20000;  // selepas 20 saat boleh ditutup
+    dialog({title: t('Menyimpan ke Google Drive'), text: t('Sila tunggu, jangan tutup aplikasi.'), showConfirmButton: false, allowOutsideClick: terlaluLama, allowEscapeKey: terlaluLama, didOpen: () => Swal.showLoading()});
+    do await simpanSekarang(); while (token && keadaan() === 'simpan');  // termasuk perubahan yang berlaku semasa menyimpan
+  } else paparStatus('tamat');
+  sedangPapar = false;
+  if (token && keadaan() === 'siap') {
+    const mesej = mesejSiap || t('Disimpan');
+    mesejSiap = '';
+    return toast(mesej);
+  }
+  const tamat = !token;
+  const jawab = await dialog({icon: 'warning', title: t('Belum disimpan ke Google Drive'), text: t(tamat ? 'Sesi tamat. Log masuk semula untuk menyimpan.' : 'Semak sambungan internet dan cuba lagi.'),
+    showCancelButton: true, confirmButtonText: t(tamat ? 'Log masuk semula' : 'Cuba lagi'), cancelButtonText: t('Tutup'),
+    preConfirm: () => { if (tamat) $('statusSimpan').click(); }});  // tetingkap Google mesti dibuka terus daripada ketikan
+  if (jawab.isConfirmed && !tamat) simpanDenganLoading();
+}
 
 // ---------- Log masuk ----------
 function pasangLogMasuk() {
   Object.assign(EN, {
+    'Menyimpan ke Google Drive': 'Saving to Google Drive', 'Sila tunggu, jangan tutup aplikasi.': 'Please wait, do not close the app.',
+    'Belum disimpan ke Google Drive': 'Not saved to Google Drive yet', 'Sesi tamat. Log masuk semula untuk menyimpan.': 'Session expired. Sign in again to save.',
+    'Semak sambungan internet dan cuba lagi.': 'Check your internet connection and try again.', 'Log masuk semula': 'Sign in again', 'Tutup': 'Close',
     'Menyimpan': 'Saving', 'Cuba lagi': 'Retry', 'Sesi tamat': 'Session expired', 'Memuatkan data anda': 'Loading your data',
     'Gagal memuatkan data': 'Could not load your data', 'Semak internet dan pastikan Google Drive API sudah dihidupkan.': 'Check your internet and make sure the Google Drive API is enabled.',
     'Kebenaran Drive diperlukan untuk menyimpan rekod anda.': 'Drive permission is needed to save your records.',
@@ -288,11 +340,11 @@ function pasangLogMasuk() {
   };
   $('akaunLain').onclick = () => mintaToken(selesaiMasuk, {prompt: 'select_account'});
   $('statusSimpan').onclick = () => {
-    if (token) return simpanSekarang();
+    if (token) return simpanDenganLoading();
     mintaToken(j => {
       if (j.error) return;
       simpanSesi(j);
-      simpanSekarang();
+      simpanDenganLoading();
     }, {prompt: '', login_hint: emelPengguna});
   };
   $('keluarAkaun').onclick = async () => {

@@ -1,5 +1,5 @@
 // Rangkaian dahulu, cache sebagai sandaran bila tiada internet.
-const CACHE = 'duitku-lakaran-v22';
+const CACHE = 'duitku-lakaran-v23';
 const FAIL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'drive.js', 'https://cdn.jsdelivr.net/npm/sweetalert2@11'];
 
 self.addEventListener('install', e => {
@@ -16,7 +16,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin && url.hostname !== 'cdn.jsdelivr.net') return;
   e.respondWith(
-    fetch(e.request)
+    // Fail aplikasi sentiasa disahkan dengan pelayan, supaya index.html dan drive.js tidak bercampur versi
+    fetch(url.origin === location.origin ? new Request(e.request.url, {cache: 'no-cache'}) : e.request)
       .then(res => {
         const salinan = res.clone();
         if (res.ok) caches.open(CACHE).then(c => c.put(e.request, salinan));

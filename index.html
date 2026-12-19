@@ -447,7 +447,11 @@
   const temaTerang = () => document.documentElement.dataset.tema === 'terang';
   const warna = nama => getComputedStyle(document.documentElement).getPropertyValue(nama).trim();
   const dialog = opts => Swal.fire({heightAuto: false, background: warna('--panel'), color: warna('--text'), confirmButtonColor: '#6a4cf0', cancelButtonColor: temaTerang() ? '#6b7794' : '#2a3658', ...opts});
-  const toast = (title, icon = 'success') => dialog({toast: true, position: 'top', icon, titleText: title, showConfirmButton: false, timer: 1800, timerProgressBar: true});
+  const toast = (title, icon = 'success') => {
+    // Mesej "disimpan" ditangguhkan sehingga Google Drive benar-benar menyimpannya
+    if (icon === 'success' && typeof adaPerubahan === 'function' && adaPerubahan()) { mesejSiap = title; return; }
+    return dialog({toast: true, position: 'top', icon, titleText: title, showConfirmButton: false, timer: 1800, timerProgressBar: true});
+  };
 
   // Simpan nilai asal sebelum apa-apa diterjemah
   document.querySelectorAll('.chips button').forEach(b => b.dataset.v = b.textContent);
