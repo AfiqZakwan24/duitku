@@ -100,25 +100,34 @@ function gabungTetapan(asas, sini, sana) {
 }
 
 // ---------- Muat ----------
+// Hanya fail bulan yang diperlukan dimuat turun. Fail lain disenaraikan sahaja (asas belum ada).
+const bulanFail = () => Object.keys(fail).filter(n => n !== 'tetapan.json').map(n => n.slice(0, 7));
+const belumDimuat = b => !!fail[namaData(b)] && fail[namaData(b)].asas === undefined;
+const sedangMuat = {};
+function muatBulan(senaraiBulan) {
+  return Promise.all(senaraiBulan.filter(belumDimuat).map(b => sedangMuat[b] ||= (async () => {
+    const maklumat = fail[namaData(b)];
+    const d = await apiJson(`${API}/${maklumat.id}?alt=media`);
+    const ada = new Set(rekod.map(r => r.id));  // rekod baharu yang belum disimpan dikekalkan
+    rekod = rekod.concat(d.rekod.filter(r => !ada.has(r.id)));
+    maklumat.asas = JSON.stringify(d);
+    for (const r of d.rekod) if (r.resitId) resitDirujuk.add(r.resitId);
+  })().finally(() => delete sedangMuat[b])));
+}
+
 async function muatData() {
   idUtama = await cariAtauCiptaFolder('DuitKu', 'root');
-  idData = await cariAtauCiptaFolder('data', idUtama);
-  idResit = await cariAtauCiptaFolder('resit', idUtama);
-  const [tetapan] = await senaraiFail(`name='tetapan.json' and '${idUtama}' in parents`);
+  [idData, idResit] = await Promise.all([cariAtauCiptaFolder('data', idUtama), cariAtauCiptaFolder('resit', idUtama)]);
+  const [[tetapan], senaraiData] = await Promise.all([senaraiFail(`name='tetapan.json' and '${idUtama}' in parents`), senaraiFail(`'${idData}' in parents`)]);
   if (tetapan) {
     const d = await apiJson(`${API}/${tetapan.id}?alt=media`);
     pasangTetapan(d);
     fail['tetapan.json'] = {id: tetapan.id, version: tetapan.version, asas: isiTetapan()};
   }
-  const semua = [];
-  for (const f of await senaraiFail(`'${idData}' in parents`)) {
-    if (!/^\d{4}-\d{2}\.json$/.test(f.name)) continue;
-    const d = await apiJson(`${API}/${f.id}?alt=media`);
-    semua.push(...d.rekod);
-    fail[f.name] = {id: f.id, version: f.version, asas: JSON.stringify(d)};
-  }
-  rekod = semua;
-  resitDirujuk = new Set(rekod.map(r => r.resitId).filter(Boolean));
+  for (const f of senaraiData) if (/^\d{4}-\d{2}\.json$/.test(f.name)) fail[f.name] = {id: f.id, version: f.version};
+  rekod = [];
+  resitDirujuk = new Set();
+  await muatBulan([BULAN_INI, anjakBulan(BULAN_INI, -1)]);  // bulan lalu: komitmen yang dibayar awal
 }
 
 // ---------- Simpan ----------
@@ -167,10 +176,14 @@ async function tulis(nama, induk, isiSemasa, gabung) {
 
 async function selaraskan() {
   for (const r of rekod) r.id ||= crypto.randomUUID();
+  // Bulan yang menerima rekod baharu dimuatkan dahulu, supaya rekod lama dalam fail itu tidak hilang
+  const tambahan = [...new Set(rekod.map(r => r.tarikh.slice(0, 7)))].filter(belumDimuat);
+  if (tambahan.length) { await muatBulan(tambahan); lukis(); }
   await selaraskanResit();
   await tulis('tetapan.json', idUtama, isiTetapan, (asas, sana) => pasangTetapan(gabungTetapan(asas, JSON.parse(isiTetapan()), sana)));
   const bulanSemua = new Set([...rekod.map(r => r.tarikh.slice(0, 7)), ...Object.keys(fail).filter(n => n !== 'tetapan.json').map(n => n.slice(0, 7))]);
   for (const b of bulanSemua) {
+    if (belumDimuat(b)) continue;
     await tulis(namaData(b), idData, () => isiBulan(b), (asas, sana) => {
       const sini = JSON.parse(isiBulan(b)).rekod;
       const asal = new Map(rekod.map(r => [r.id, r]));
@@ -228,6 +241,10 @@ function adaPerubahan() {
   if (fail['tetapan.json']?.asas !== isiTetapan()) return true;
   const bulanSemua = new Set([...rekod.map(r => r.tarikh.slice(0, 7)), ...Object.keys(fail).filter(n => n !== 'tetapan.json').map(n => n.slice(0, 7))]);
   for (const b of bulanSemua) {
+    if (belumDimuat(b)) {
+      if (rekod.some(r => r.tarikh.startsWith(b))) return true;  // rekod baharu dalam bulan yang belum dimuatkan
+      continue;
+    }
     const maklumat = fail[namaData(b)], isi = isiBulan(b);
     if (maklumat ? maklumat.asas !== isi : isi !== '{"rekod":[]}') return true;
   }

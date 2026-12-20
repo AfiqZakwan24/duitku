@@ -503,10 +503,37 @@
   }
 
   // Pilihan bulan
-  function tukarBulan(b) {
+  const anjakBulan = (b, n) => { const m = nomborBulan(b + '-01') - 1 + n; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}`; };
+  const halamanSemasa = () => ['Komitmen', 'Tuntutan', 'Laporan', 'Tetapan'].find(h => !$('halaman' + h).hidden) || 'Utama';
+  // Bulan yang diperlukan oleh setiap modul. Laporan (baki terkumpul, Excel tahunan) dan Penyelenggaraan (tukar nama, import) perlukan semua.
+  function bulanPerlu(nama, b) {
+    if (nama === 'Laporan' || nama === 'Tetapan') return bulanFail();
+    if (nama !== 'Komitmen') return [b];
+    const perlu = [anjakBulan(b, -1), b, anjakBulan(b, 1)];  // bayaran awal atau lewat
+    for (let x = anjakBulan(b, 2); x <= BULAN_INI; x = anjakBulan(x, 1)) perlu.push(x);
+    return perlu;
+  }
+  // Muat bulan yang belum ada, dengan loading. Pulangkan false jika gagal, supaya data separuh tidak dipaparkan.
+  async function pastikanDimuat(nama, b) {
+    const perlu = bulanPerlu(nama, b).filter(belumDimuat);
+    if (!perlu.length) return true;
+    dialog({title: t('Memuatkan data'), allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => Swal.showLoading()});
+    try {
+      await muatBulan(perlu);
+    } catch (e) {
+      console.error(e.message);
+      if (e.status === 401) { luputSesi(); paparStatus('tamat'); }
+      dialog({icon: 'error', title: t('Gagal memuatkan data'), text: t(e.status === 401 ? 'Sesi tamat. Ketik "Sesi tamat" di bahagian atas untuk log masuk semula.' : 'Semak sambungan internet dan cuba lagi.')});
+      return false;
+    }
+    Swal.close();
+    return true;
+  }
+  async function tukarBulan(b) {
     if (!b) return;
-    bulan = b;
     if (document.body.classList.contains('adding')) tutupBorang();
+    if (!await pastikanDimuat(halamanSemasa(), b)) return lukis();
+    bulan = b;
     lukis();
   }
   function anjak(langkah) {
@@ -1210,6 +1237,7 @@
   // ---------- Import daripada Excel (susun atur templat, atau muat turun DuitKu sendiri) ----------
   // Fail dibaca dalam pelayar sahaja. Lajur setiap hari: Kenyataan, Kategori, [Bank], Amaun; tarikh di atas kepala lajur.
   Object.assign(EN, {
+    'Memuatkan data': 'Loading data', 'Sesi tamat. Ketik "Sesi tamat" di bahagian atas untuk log masuk semula.': 'Session expired. Tap "Session expired" at the top to sign in again.',
     'Membaca fail': 'Reading the file', 'Tidak dapat membaca fail ini.': 'This file could not be read.',
     'Tiada rekod ditemui. Pastikan fail mengikut susun atur templat.': 'No records found. Make sure the file follows the template layout.',
     'Bank untuk rekod tanpa bank': 'Bank for records without a bank', 
@@ -1458,8 +1486,10 @@
     if (f) importExcel(f);
   };
 
-  function halaman(nama) {
+  async function halaman(nama) {
     if (document.body.classList.contains('adding')) tutupBorang();
+    const perluMuat = bulanPerlu(nama, bulan).some(belumDimuat);
+    if (perluMuat && !await pastikanDimuat(nama, bulan)) return;
     document.querySelector('.bulan').hidden = nama === 'Tetapan';
     $('amaranBulan').hidden = nama === 'Tetapan' || bulan === BULAN_INI;
     for (const h of ['Utama', 'Komitmen', 'Tuntutan', 'Laporan', 'Tetapan']) {
@@ -1467,6 +1497,7 @@
       $('nav' + h).classList.toggle('on', h === nama);
     }
     $('keAtas').parentElement.scrollTop = 0;
+    if (perluMuat) lukis();
   }
   const kawasan = $('keAtas').parentElement;
   kawasan.addEventListener('scroll', () => $('keAtas').hidden = kawasan.scrollTop < 200);
