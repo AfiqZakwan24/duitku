@@ -519,6 +519,17 @@
   atributStatik.push([$('sebelum'), 'aria-label', 'Bulan sebelumnya'], [$('selepas'), 'aria-label', 'Bulan seterusnya']);
   $('sebelum').onclick = () => anjak(-1);
   $('selepas').onclick = () => anjak(1);
+  $('sebelum').title = '←';
+  $('selepas').title = '→';
+  // Anak panah kiri/kanan menukar bulan, kecuali semasa menaip, borang atau dialog dibuka
+  document.addEventListener('keydown', e => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (e.target.closest?.('input, select, textarea, [contenteditable], .select2-container')) return;
+    if (document.body.classList.contains('keluar') || document.body.classList.contains('adding') || !$('halamanTetapan').hidden) return;
+    if (Swal.isVisible() && !Swal.getPopup().classList.contains('swal2-toast')) return;
+    e.preventDefault();
+    anjak(e.key === 'ArrowLeft' ? -1 : 1);
+  });
   $('namaBulan').onclick = () => $('pilihBulan').showPicker?.();
   $('pilihBulan').onchange = e => tukarBulan(e.target.value);
   $('bulanIni').onclick = () => tukarBulan(BULAN_INI);
