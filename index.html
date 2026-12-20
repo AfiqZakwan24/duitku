@@ -1627,11 +1627,45 @@
     'Pilih sekurang-kurangnya satu helaian.': 'Choose at least one sheet.', 'rekod diimport': 'records imported', 'sudah ada, dilangkau': 'already present, skipped',
     'baris tidak lengkap dilangkau': 'incomplete rows skipped', 'Semak sebelum import': 'Review before importing', 'Pilih bulan (helaian)': 'Choose month (sheet)',
     'rekod dipilih': 'records selected', 'sudah ada': 'already present', 'Kategori baharu': 'New categories', 'Bank baharu': 'New banks',
-    'Sahkan import': 'Confirm import', 'Kategori baharu: pilih bank': 'New categories: choose a bank', 'Tiada rekod dipilih.': 'No records selected.',
+    'Sahkan import': 'Confirm import', 'Kategori untuk rekod tanpa kategori': 'Category for records without one', 'Pilih kategori': 'Choose a category',
+    'Pilih kategori untuk rekod tanpa kategori.': 'Choose a category for records without one.', 'dalam fail': 'in file', 'Kategori baharu: pilih bank': 'New categories: choose a bank', 'Tiada rekod dipilih.': 'No records selected.',
   });
   const kecil = v => v.trim().toLowerCase();
   const nilaiSel = c => { const v = c.value; return v && typeof v === 'object' && !(v instanceof Date) ? v.richText ? v.richText.map(x => x.text).join('') : v.result ?? v.text ?? null : v; };
   const teksSel = c => String(nilaiSel(c) ?? '').trim();
+
+  // Susun atur lama: "Kenyataan | 1 | Kenyataan2 | 2 ..." (nombor hari), tanpa kategori; bulan daripada nama helaian
+  const NAMA_BULAN = [['january', 'januari', 'jan'], ['february', 'februari', 'feb'], ['march', 'mac'], ['april', 'apr'], ['may', 'mei'], ['june', 'jun'],
+    ['july', 'julai', 'jul'], ['august', 'ogos', 'aug'], ['september', 'sep'], ['october', 'oktober', 'oct', 'okt'], ['november', 'nov'], ['december', 'disember', 'dec', 'dis']];
+  function bacaLama(ws) {
+    const padanan = kecil(ws.name).match(/^([a-z]+)(?:\s+(\d{4}))?$/);
+    const bulanKe = padanan ? NAMA_BULAN.findIndex(n => n.includes(padanan[1])) + 1 : 0;
+    const hasil = [], kepala = {}, tahun = {};
+    let tidakLengkap = 0;
+    if (!bulanKe) return {rekod: hasil, tidakLengkap};  // helaian templat atau sandaran tidak diambil
+    ws.eachRow(baris => baris.eachCell(sel => {
+      const v = nilaiSel(sel);
+      if (v instanceof Date) tahun[v.getUTCFullYear()] = (tahun[v.getUTCFullYear()] || 0) + 1;
+      if (!/^kenyataan\s*\d*$/i.test(teksSel(sel))) return;
+      const hari = Number(nilaiSel(ws.getCell(sel.row, sel.col + 1)));
+      if (Number.isInteger(hari) && hari >= 1 && hari <= 31) (kepala[sel.row] ||= []).push({lajur: sel.col, hari});
+    }));
+    const tahunIni = padanan[2] || Object.keys(tahun).sort((a, b) => tahun[b] - tahun[a])[0] || HARI_INI.slice(0, 4);
+    const barisKepala = Object.keys(kepala).map(Number).sort((a, b) => a - b);
+    barisKepala.forEach((b, i) => {
+      for (const {lajur, hari} of kepala[b]) {
+        const tarikh = `${tahunIni}-${String(bulanKe).padStart(2, '0')}-${String(hari).padStart(2, '0')}`;
+        for (let r = b + 1; r < (barisKepala[i + 1] || ws.rowCount + 1); r++) {
+          const amaunSel = ws.getCell(r, lajur + 1), nama = teksSel(ws.getCell(r, lajur)), sen = Math.round(Number(nilaiSel(amaunSel)) * 100);
+          if (/^SUM\(/i.test(amaunSel.formula || '') && !nama) break;  // baris jumlah
+          if (!nama && !(sen > 0)) continue;
+          if (!nama || !(sen > 0) || sen > 99999999 || tarikh > hariAkhir(tarikh.slice(0, 7))) { tidakLengkap++; continue; }
+          hasil.push({tarikh, nama: nama.slice(0, 80), kategori: '', bank: '', sen});
+        }
+      }
+    });
+    return {rekod: hasil, tidakLengkap};
+  }
 
   function bacaHelaian(ws) {
     const hasil = [];
@@ -1653,17 +1687,23 @@
         hasil.push({tarikh: tarikh.toISOString().slice(0, 10), nama: nama.slice(0, 80), kategori: kategori.slice(0, 30), bank: adaBank ? teksSel(di(r, 2)) : '', sen});
       }
     }));
-    return {nama: ws.name, rekod: hasil, tidakLengkap};
+    // "JUM. PERBELANJAAN" dalam helaian, untuk dibandingkan dengan jumlah yang dibaca
+    let dalamFail = null;
+    ws.eachRow(baris => baris.eachCell(sel => {
+      if (dalamFail === null && kecil(teksSel(sel)) === 'jum. perbelanjaan') dalamFail = Math.round(Number(nilaiSel(ws.getCell(sel.row, sel.col + 1))) * 100);
+    }));
+    if (!hasil.length) { const lama = bacaLama(ws); return {nama: ws.name, dalamFail, ...lama}; }
+    return {nama: ws.name, dalamFail, rekod: hasil, tidakLengkap};
   }
 
   // Padankan dengan nama sedia ada (huruf besar/kecil atau nama terjemahan); jika tiada, guna nama daripada fail
   const padanNama = (senarai, nama) => senarai.find(x => [x, Object.hasOwn(EN, x) ? EN[x] : x].some(v => kecil(v) === kecil(nama)));
 
   // Sediakan rekod untuk disemak. Tiada apa diubah sehingga pengguna mengesahkan.
-  function sediakanImport(baris, bankLalai, pilihanBank = {}) {
+  function sediakanImport(baris, bankLalai, pilihanBank = {}, katLalai = '') {
     const kunci = r => [r.tarikh, kecil(r.nama), r.sen, kecil(r.kategori)].join('|');
     const sediaAda = {};
-    for (const r of rekod) sediaAda[kunci(r)] = (sediaAda[kunci(r)] || 0) + 1;
+    for (const r of rekod) for (const k of [kunci(r), kunci({...r, kategori: ''})]) sediaAda[k] = (sediaAda[k] || 0) + 1;
     const kategoriBaharu = [], bankBaharu = [];
     const namaAtauBaharu = (senarai, baharu, nama) => {
       const ada = padanNama(senarai, nama) || padanNama(baharu, nama);
@@ -1680,10 +1720,12 @@
       const lokasi = nama.match(/^(.+?) @ (.+)$/);
       if (lokasi) [, nama, kedai] = lokasi;
       // Kategori dipadankan dengan yang sedia ada; jika tiada, ditambah sebagai baharu dengan bank pilihan pengguna
-      const namaAsal = x.kategori || 'Lain-lain', sepadan = padanNama(KATEGORI, namaAsal);
-      const tidakSepadan = sepadan ? null : namaAsal;
-      const kategori = sepadan || namaAtauBaharu(KATEGORI, kategoriBaharu, namaAsal);
-      const bankBaru = sepadan ? null : pilihanBank[kecil(namaAsal)] || bankLalai;
+      // Tanpa kategori: ikut "(Nama kategori)" di hujung kenyataan, jika tiada ikut kategori yang dipilih
+      const tanda = !x.kategori && hujung && !jenisHujung && padanNama(KATEGORI, hujung[1].trim());
+      const namaAsal = x.kategori || tanda || katLalai, sepadan = namaAsal && padanNama(KATEGORI, namaAsal);
+      const tidakSepadan = namaAsal && !sepadan ? namaAsal : null;
+      const kategori = sepadan || (namaAsal ? namaAtauBaharu(KATEGORI, kategoriBaharu, namaAsal) : '');
+      const bankBaru = tidakSepadan ? pilihanBank[kecil(namaAsal)] || bankLalai : null;
       const [dari, keAsal] = x.bank.split('→').map(v => v.trim());
       const bank = dari ? namaAtauBaharu(Object.keys(AWAL), bankBaharu, dari) : bankKategori(kategori) || bankBaru || bankLalai;
       let ke = null;
@@ -1692,9 +1734,9 @@
         else jenis = jenisTolak;
       }
       const data = {...contoh(tarikh, nama, kategori, bank, sen, jenis, ke), kedai};
-      const k = kunci(data), berganda = sediaAda[k] > 0;
+      const k = kunci(x.kategori ? data : {...data, kategori: ''}), berganda = sediaAda[k] > 0;
       if (berganda) sediaAda[k]--;
-      return {asal: x, data, berganda, tidakSepadan, bankBaru};
+      return {asal: x, data, berganda, tidakSepadan, bankBaru, perluKategori: !x.kategori && !tanda};
     });
   }
 
@@ -1717,13 +1759,14 @@
     const lukisPratonton = () => {
       const popup = Swal.getPopup();
       const baris = [...popup.querySelectorAll('[data-helaian]:checked')].flatMap(c => helaian[c.dataset.helaian].rekod).sort((a, b) => a.tarikh.localeCompare(b.tarikh));
-      senarai = sediakanImport(baris, $('iBank').value, pilihanBank);
+      senarai = sediakanImport(baris, $('iBank').value, pilihanBank, $('iKategori').value);
+      $('iKotakKategori').hidden = !senarai.some(x => x.perluKategori);
       lukisPadanan();
       $('iSenarai').replaceChildren(...senarai.map(x => {
         const r = x.data, label = el('label', 'semak imp' + (x.berganda ? ' ada' : '')), kotak = el('input'), info = el('span'), teks = el('span', 'info');
         Object.assign(kotak, {type: 'checkbox', checked: !x.berganda && !dibuang.has(x.asal), disabled: x.berganda});
         kotak.onchange = () => { dibuang[kotak.checked ? 'delete' : 'add'](x.asal); segarJumlah(); };
-        teks.append(el('b', '', r.nama), el('small', '', [r.tarikh.split('-').reverse().join('/'), t(r.kategori), t(r.bank) + (r.ke ? ` → ${t(r.ke)}` : ''), r.jenis === Object.keys(KESAN)[0] ? '' : t(r.jenis), r.kedai, x.berganda ? t('sudah ada') : ''].filter(Boolean).join(' · ')));
+        teks.append(el('b', '', r.nama), el('small', '', [r.tarikh.split('-').reverse().join('/'), r.kategori ? t(r.kategori) : '?', t(r.bank) + (r.ke ? ` → ${t(r.ke)}` : ''), r.jenis === Object.keys(KESAN)[0] ? '' : t(r.jenis), r.kedai, x.berganda ? t('sudah ada') : ''].filter(Boolean).join(' · ')));
         info.className = 'num';
         info.textContent = rm(r.sen);
         label.append(kotak, teks, info);
@@ -1772,6 +1815,7 @@
     const hasil = await dialog({
       title: t('Semak sebelum import'), width: 'min(640px, 96vw)',
       html: `<div class="label imp-tajuk">${t('Pilih bulan (helaian)')}</div><div id="iHelaian" class="imp-helaian"></div>`
+        + '<div id="iKotakKategori">' + medan('Kategori untuk rekod tanpa kategori', `<select class="field" id="iKategori"><option value="">${t('Pilih kategori')}</option>${susun(KATEGORI).map(k => `<option value="${selamat(k)}">${selamat(t(k))}</option>`).join('')}</select>`) + '</div>'
         + medan('Bank untuk rekod tanpa bank', opsyen('iBank', susun(Object.keys(AWAL))))
         + '<div class="label imp-tajuk" id="iKatTajuk"></div><div id="iKat" class="imp-kategori"></div>'
         + `<p class="nota">${t('Kategori yang mempunyai bank lalai akan menggunakan bank itu.')}${tidakLengkap ? ` ${tidakLengkap} ${t('baris tidak lengkap dilangkau')}.` : ''}</p>`
@@ -1782,15 +1826,16 @@
           Object.assign(kotak, {type: 'checkbox', checked: true});
           kotak.dataset.helaian = i;
           kotak.onchange = lukisPratonton;
-          teks.append(el('b', '', h.nama), el('small', '', `${bulanDi(h)} · ${h.rekod.length} ${t('rekod')}`));
+          const jumlah = tambah(h.rekod), beza = h.dalamFail !== null && h.dalamFail !== jumlah;
+          teks.append(el('b', '', h.nama), el('small', '', `${bulanDi(h)} · ${h.rekod.length} ${t('rekod')} · RM ${rm(jumlah)}${beza ? ` · ⚠ ${t('dalam fail')} RM ${rm(h.dalamFail)}` : ''}${h.tidakLengkap ? ` · ${h.tidakLengkap} ${t('baris tidak lengkap dilangkau')}` : ''}`));
           label.append(kotak, teks);
           return label;
         }));
-        pasangPilih('iBank');
-        jQuery('#iBank').on('change', lukisPratonton);
+        pasangPilih('iKategori', 'iBank');
+        jQuery('#iKategori, #iBank').on('change', lukisPratonton);
         lukisPratonton();
       },
-      preConfirm: () => dipilih().length ? dipilih() : Swal.showValidationMessage(t('Tiada rekod dipilih.')),
+      preConfirm: () => !dipilih().length ? Swal.showValidationMessage(t('Tiada rekod dipilih.')) : dipilih().some(x => !x.data.kategori) ? Swal.showValidationMessage(t('Pilih kategori untuk rekod tanpa kategori.')) : dipilih(),
       showCancelButton: true, confirmButtonText: t('Sahkan import'), cancelButtonText: t('Batal'),
     });
     if (!hasil.isConfirmed) return;
