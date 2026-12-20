@@ -133,7 +133,9 @@
   .lokasi{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
   .lokasi button,.lokasi a{min-height:40px;display:flex;align-items:center;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--cyan);text-decoration:none}
   .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
-  .tajuk-senarai{margin:18px 4px 6px}
+  .tajuk-senarai{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 4px 6px}
+  .padam{min-height:36px;padding:0 12px;border-radius:18px;background:none;border:1px solid var(--line);font-size:12px;color:var(--merah)}
+  .isi > .padam{display:block;margin:2px 0 10px auto}
   .nota{margin:0 4px;font-size:13px;color:var(--muted)}
   .semak small{display:block;color:var(--muted);font-size:12px}
   .imp-tajuk{text-align:left}
@@ -227,6 +229,8 @@
   .save button{min-height:48px;border-radius:14px;font-size:13px;font-weight:600}
   .save [hidden] + .primary{grid-column:1/-1}
   .save .primary{border:0;color:var(--atas-aksen);background:linear-gradient(135deg,var(--cyan),var(--violet))}
+  .swal2-popup .swal2-checkbox{background:transparent;color:var(--text)}
+  .swal2-popup .swal2-validation-message{background:transparent;color:var(--merah)}
   .swal2-popup{border:1px solid color-mix(in srgb,var(--cyan) 33%,transparent);border-radius:20px !important}
   /* Tarikh sentiasa dipaparkan hari/bulan/tahun; input asal lutsinar di atasnya untuk pemilih kalendar */
   .tarikh-bungkus{position:relative;margin-top:0}
@@ -274,6 +278,7 @@
     /* Laptop: setiap rekod sebagai kad dalam grid */
     .hari{padding:0;border:0;background:none}
     .hari .isi{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+    .isi > .padam{grid-column:1/-1;justify-self:end;margin:0}
     .rekod{grid-template-columns:minmax(0,1fr);grid-template-areas:"nama" "amaun" "meta" "lain";align-content:start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
     .rekod:hover{border-color:var(--cyan)}
     .rekod .num{margin:4px 0 8px;font-size:22px}
@@ -471,6 +476,8 @@
   const rm = sen => (sen / 100).toLocaleString('en-MY', {minimumFractionDigits: 2});
   // Dua bahasa: teks asal Bahasa Melayu dijadikan kunci. Nilai yang disimpan kekal dalam BM.
   const EN = {
+    'Padam hari': 'Delete day', 'Padam bulan ini': 'Delete this month', 'Padam hasil tapisan': 'Delete filtered results', 'Tindakan ini tidak boleh diundur.': 'This cannot be undone.',
+    'Ya, saya mahu padam semuanya': 'Yes, delete all of them', 'Tandakan kotak untuk teruskan.': 'Tick the box to continue.', 'rekod dipadam': 'records deleted',
     'Import data': 'Import data', 'Pilih fail Excel': 'Choose Excel file', 'Pindahkan rekod daripada Excel mengikut susun atur templat: tarikh di atas, kemudian Kenyataan, Kategori dan Amaun.': 'Move records from Excel in the template layout: the date on top, then Description, Category and Amount.',
     'Kenyataan': 'Description', 'Amaun (RM)': 'Amount (RM)', 'Kedai / Lokasi': 'Shop / Location', 'Resit': 'Receipt', 'cth. Sarapan Pagi': 'e.g. Breakfast',
     'Perbelanjaan bulan ini': 'Spending this month', 'Perbelanjaan': 'Spending', 'Tambah belanja': 'Add expense',
@@ -693,7 +700,13 @@
 
     const senarai = $('senarai');
     senarai.replaceChildren();
-    if (bulanan.length) senarai.append(el('div', 'label tajuk-senarai', `${t(ditapis ? 'Hasil tapisan' : 'Semua perbelanjaan')} · ${bulanan.length} ${t('rekod')}`));
+    if (bulanan.length) {
+      const tajuk = el('div', 'tajuk-senarai');
+      const padam = el('button', 'padam', `🗑 ${t(ditapis ? 'Padam hasil tapisan' : 'Padam bulan ini')}`);
+      padam.onclick = () => padamRekod(bulanan, `${namaBulan(bulan)}${ditapis ? ` (${t('ditapis')})` : ''}`, true);
+      tajuk.append(el('span', 'label', `${t(ditapis ? 'Hasil tapisan' : 'Semua perbelanjaan')} · ${bulanan.length} ${t('rekod')}`), padam);
+      senarai.append(tajuk);
+    }
     if (!bulanan.length) senarai.append(el('div', 'kosong', t(ditapis ? 'Tiada rekod sepadan' : 'Tiada rekod')));
     [...new Set(bulanan.map(r => r.tarikh))].forEach((tarikh, i) => {
       const kumpulan = bulanan.filter(r => r.tarikh === tarikh);
@@ -716,8 +729,28 @@
         kad.onclick = () => bukaBorang(r);
         isi.append(kad);
       }
+      const padam = el('button', 'padam', `🗑 ${t('Padam hari')}`);
+      padam.setAttribute('aria-label', `${t('Padam hari')}: ${labelHari(tarikh)}`);
+      padam.onclick = () => padamRekod(kumpulan, format(tarikh, {day: 'numeric', month: 'long', year: 'numeric'}));
+      isi.append(padam);
       hari.append(isi);
     });
+  }
+  // Padam sekumpulan rekod (sehari atau sebulan). Hanya rekod yang sedang dipaparkan, jadi tapisan dihormati.
+  async function padamRekod(senarai, tajuk, sebulan = false) {
+    const jawab = await dialog({
+      icon: 'warning', title: t('Padam rekod?'),
+      text: `${tajuk}: ${senarai.length} ${t('rekod')}, RM ${rm(tambah(senarai))}. ${t('Tindakan ini tidak boleh diundur.')}`,
+      // Padam sebulan perlu ditanda dahulu supaya tidak terpadam dengan sekali ketik
+      ...(sebulan && {input: 'checkbox', inputPlaceholder: t('Ya, saya mahu padam semuanya'), inputValidator: v => v ? undefined : t('Tandakan kotak untuk teruskan.')}),
+      showCancelButton: true, confirmButtonText: t('Ya, padam'), cancelButtonText: t('Batal'),
+    });
+    if (!jawab.isConfirmed) return;
+    const buang = new Set(senarai);
+    rekod = rekod.filter(r => !buang.has(r));
+    if (document.body.classList.contains('adding')) tutupBorang();
+    lukis();
+    toast(`${senarai.length} ${t('rekod dipadam')}`);
   }
   const hariBuka = new Map();  // tarikh → terbuka atau tidak, mengikut ketikan pengguna
 
