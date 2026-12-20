@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dasar Privasi – DuitKu</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>
+  // Ikut tema dan bahasa yang dipilih dalam aplikasi
+  document.documentElement.dataset.tema = localStorage.getItem('duitku-tema') || (matchMedia('(prefers-color-scheme: light)').matches ? 'terang' : 'gelap');
+</script>
+<style>
+  :root{--bg:#070a15;--text:#eaf1ff;--muted:#8b9ac0;--aksen:#37e6ff;--line:#1e2a47}
+  :root[data-tema="terang"]{--bg:#f3f6fc;--text:#121a2e;--muted:#515d7b;--aksen:#006f9e;--line:#d3dcee}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.65}
+  main{max-width:680px;margin:0 auto;padding:24px 20px 60px}
+  h1{font-size:26px;margin:18px 0 4px}
+  h2{font-size:17px;margin:28px 0 6px;padding-top:14px;border-top:1px solid var(--line)}
+  a{color:var(--aksen)}
+  small{color:var(--muted)}
+  li{margin:4px 0}
+  .atas{display:flex;justify-content:space-between;gap:12px;align-items:center}
+  button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;cursor:pointer}
+  [hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="atas"><a href="./">← DuitKu</a><button id="bahasa" type="button"></button></div>
+
+  <section id="ms" lang="ms">
+    <h1>Dasar Privasi DuitKu</h1>
+    <small>Berkuat kuasa: 20/12/2026</small>
+    <p>DuitKu ialah aplikasi pengurusan kewangan peribadi untuk merekod perbelanjaan, komitmen, tuntutan dan resit. Ia berjalan sepenuhnya dalam pelayar anda. DuitKu tidak mempunyai pelayan atau pangkalan data sendiri, jadi pembangun tidak boleh melihat data anda.</p>
+
+    <h2>Maklumat yang digunakan</h2>
+    <ul>
+      <li><b>Alamat e-mel Google anda</b>, untuk log masuk dan memaparkan akaun yang sedang digunakan.</li>
+      <li><b>Rekod yang anda masukkan</b>: perbelanjaan, komitmen, kategori, bank, baki awal, catatan dan resit.</li>
+      <li><b>Lokasi</b>, hanya bila anda menekan "Guna lokasi semasa". Koordinat disimpan bersama rekod itu.</li>
+    </ul>
+
+    <h2>Tempat data disimpan</h2>
+    <p>Data disimpan dalam folder <b>DuitKu</b> di <b>Google Drive anda sendiri</b>. DuitKu meminta kebenaran <code>drive.file</code>, iaitu akses hanya kepada fail dan folder yang dicipta oleh DuitKu. Ia tidak dapat membaca fail lain dalam Drive anda.</p>
+    <p>Pada peranti anda, pelayar menyimpan pilihan paparan (tema, bahasa, seksyen dilipat) dan sesi log masuk: alamat e-mel serta token akses Google yang tamat dalam kira-kira satu jam. Jika anda berkongsi peranti, log keluar selepas digunakan.</p>
+    <p>Fail Excel yang anda import dibaca dalam pelayar sahaja dan tidak dimuat naik. Hanya rekod yang anda sahkan disimpan ke Drive.</p>
+
+    <h2>Perkongsian dengan pihak lain</h2>
+    <p>Data anda tidak dijual, tidak digunakan untuk iklan, dan tiada alat analitik digunakan. Perkhidmatan luar yang terlibat:</p>
+    <ul>
+      <li><b>Google</b>, untuk log masuk dan menyimpan ke Drive anda.</li>
+      <li><b>GitHub Pages</b> (hos aplikasi) dan <b>jsDelivr</b> (pustaka perisian). Seperti mana-mana laman web, mereka menerima maklumat teknikal seperti alamat IP. Rekod anda tidak dihantar kepada mereka.</li>
+      <li><b>Google Maps</b> dan <b>Google Calendar</b>, hanya bila anda menekan pautannya. Nama atau koordinat lokasi dihantar kepada Maps, dan nama komitmen kepada Calendar.</li>
+    </ul>
+    <p>Penggunaan dan pemindahan maklumat yang diterima daripada Google API oleh DuitKu mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, termasuk keperluan Limited Use.</p>
+
+    <h2>Memadam data dan membatalkan akses</h2>
+    <ul>
+      <li>Padam rekod dalam aplikasi, atau padam folder <b>DuitKu</b> di Google Drive anda. Fail yang dipadam masuk ke Trash Drive sehingga dikosongkan.</li>
+      <li>Batalkan akses DuitKu di <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+      <li>Tekan "Log keluar" untuk membuang sesi pada peranti itu.</li>
+    </ul>
+
+    <h2>Perubahan dan pertanyaan</h2>
+    <p>Perubahan pada dasar ini akan dipaparkan di halaman ini. Untuk pertanyaan, buka isu di <a href="https://github.com/AfiqZakwan24/duitku/issues">GitHub DuitKu</a>. Halaman itu terbuka kepada umum, jadi jangan tulis maklumat peribadi atau kewangan di situ.</p>
+  </section>
+
+  <section id="en" lang="en" hidden>
+    <h1>DuitKu Privacy Policy</h1>
+    <small>Effective: 20/12/2026</small>
+    <p>DuitKu is a personal finance app for recording expenses, commitments, claims and receipts. It runs entirely in your browser. DuitKu has no server or database of its own, so the developer cannot see your data.</p>
+
+    <h2>Information used</h2>
+    <ul>
+      <li><b>Your Google email address</b>, to sign you in and show which account is in use.</li>
+      <li><b>Records you enter</b>: expenses, commitments, categories, banks, opening balances, remarks and receipts.</li>
+      <li><b>Location</b>, only when you tap "Use current location". The coordinates are saved with that record.</li>
+    </ul>
+
+    <h2>Where data is stored</h2>
+    <p>Data is stored in a <b>DuitKu</b> folder in <b>your own Google Drive</b>. DuitKu asks for the <code>drive.file</code> permission, which covers only files and folders that DuitKu creates. It cannot read other files in your Drive.</p>
+    <p>On your device, the browser keeps display preferences (theme, language, folded sections) and your sign-in session: your email address and a Google access token that expires after about an hour. If you share the device, sign out after use.</p>
+    <p>Excel files you import are read in your browser only and are not uploaded. Only the records you confirm are saved to Drive.</p>
+
+    <h2>Sharing with others</h2>
+    <p>Your data is not sold, not used for advertising, and no analytics tools are used. External services involved:</p>
+    <ul>
+      <li><b>Google</b>, to sign you in and save to your Drive.</li>
+      <li><b>GitHub Pages</b> (app hosting) and <b>jsDelivr</b> (software libraries). Like any website, they receive technical information such as your IP address. Your records are not sent to them.</li>
+      <li><b>Google Maps</b> and <b>Google Calendar</b>, only when you tap their links. The place name or coordinates go to Maps, and the commitment name goes to Calendar.</li>
+    </ul>
+    <p>DuitKu's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+    <h2>Deleting data and removing access</h2>
+    <ul>
+      <li>Delete records in the app, or delete the <b>DuitKu</b> folder in your Google Drive. Deleted files stay in Drive Trash until it is emptied.</li>
+      <li>Remove DuitKu's access at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+      <li>Tap "Sign out" to remove the session from that device.</li>
+    </ul>
+
+    <h2>Changes and questions</h2>
+    <p>Changes to this policy will appear on this page. For questions, open an issue on <a href="https://github.com/AfiqZakwan24/duitku/issues">DuitKu on GitHub</a>. That page is public, so do not post personal or financial information there.</p>
+  </section>
+</main>
+<script>
+  let bahasa = localStorage.getItem('duitku-bahasa') === 'en' ? 'en' : 'ms';
+  const papar = () => {
+    document.documentElement.lang = bahasa;
+    document.title = bahasa === 'en' ? 'Privacy Policy – DuitKu' : 'Dasar Privasi – DuitKu';
+    document.getElementById('ms').hidden = bahasa === 'en';
+    document.getElementById('en').hidden = bahasa !== 'en';
+    document.getElementById('bahasa').textContent = bahasa === 'en' ? 'BM' : 'EN';
+  };
+  document.getElementById('bahasa').onclick = () => {
+    bahasa = bahasa === 'en' ? 'ms' : 'en';
+    localStorage.setItem('duitku-bahasa', bahasa);
+    papar();
+  };
+  papar();
+</script>
+</body>
+</html>

@@ -297,6 +297,7 @@
     background:radial-gradient(circle at 80% 0,var(--sinar1) 0,transparent 45%),radial-gradient(circle at 0 30%,var(--sinar2) 0,transparent 40%),var(--latar)}
   .log-masuk h1{font-size:34px}
   .log-masuk small{max-width:300px;color:var(--muted);font-size:13px}
+  .log-masuk .privasi{color:var(--muted);font-size:13px;min-height:44px;display:flex;align-items:center}
   .log-masuk .nota{color:var(--kuning)}
   .log-masuk #bahasaMasuk{position:absolute;top:calc(12px + env(safe-area-inset-top));right:16px}
   .google{width:100%;max-width:300px;min-height:52px;margin-top:14px;border:0;border-radius:14px;background:#fff;color:#1f1f1f;font-weight:600}
@@ -319,8 +320,10 @@
   <p>Pengurusan kewangan peribadi</p>
   <button class="google" id="masuk">Log masuk dengan Google</button>
   <button class="ghost" id="akaunLain" hidden></button>
+  <small>Rekod perbelanjaan, komitmen, tuntutan dan resit anda.</small>
   <small>Hanya akaun Gmail. Data anda disimpan dalam Google Drive anda sendiri.</small>
   <small>Hidupkan Pengesahan 2 Langkah pada akaun Google anda untuk keselamatan.</small>
+  <a class="privasi" href="privacy.html">Dasar privasi</a>
   </main>
 
 <header class="top" id="kepala"><div class="brand">DUIT<span>KU</span></div><div><button class="ghost status" id="statusSimpan"></button><button class="ghost" id="tema"></button><button class="ghost" id="bahasa"></button><button class="ghost" id="navTetapan" aria-label="Penyelenggaraan">⚙</button></div></header>
@@ -476,6 +479,7 @@
   const rm = sen => (sen / 100).toLocaleString('en-MY', {minimumFractionDigits: 2});
   // Dua bahasa: teks asal Bahasa Melayu dijadikan kunci. Nilai yang disimpan kekal dalam BM.
   const EN = {
+    'Dasar privasi': 'Privacy policy', 'Rekod perbelanjaan, komitmen, tuntutan dan resit anda.': 'Record your expenses, commitments, claims and receipts.',
     'Padam hari': 'Delete day', 'Padam bulan ini': 'Delete this month', 'Padam hasil tapisan': 'Delete filtered results', 'Tindakan ini tidak boleh diundur.': 'This cannot be undone.',
     'Ya, saya mahu padam semuanya': 'Yes, delete all of them', 'Tandakan kotak untuk teruskan.': 'Tick the box to continue.', 'rekod dipadam': 'records deleted',
     'Import data': 'Import data', 'Pilih fail Excel': 'Choose Excel file', 'Pindahkan rekod daripada Excel mengikut susun atur templat: tarikh di atas, kemudian Kenyataan, Kategori dan Amaun.': 'Move records from Excel in the template layout: the date on top, then Description, Category and Amount.',
