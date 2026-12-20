@@ -135,6 +135,7 @@
   .sorok{display:block;margin:4px 0 -10px auto;font-size:12px}
   .tajuk-senarai{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 4px 6px}
   .padam{min-height:36px;padding:0 12px;border-radius:18px;background:none;border:1px solid var(--line);font-size:12px;color:var(--merah)}
+  .padam-akaun{width:100%;min-height:46px;margin:28px 0 6px;border-radius:14px;background:none;border:1px solid var(--merah);color:var(--merah);font-weight:600}
   .isi > .padam{display:block;margin:2px 0 10px auto}
   .nota{margin:0 4px;font-size:13px;color:var(--muted)}
   .semak small{display:block;color:var(--muted);font-size:12px}
@@ -420,6 +421,8 @@
         <button class="tambah-kom" id="importExcel">Pilih fail Excel</button>
         <input type="file" id="failImport" accept=".xlsx" hidden>
       </details>
+      <button class="padam-akaun" id="padamAkaun">Padam akaun &amp; data</button>
+      <p class="nota">Memindahkan folder DuitKu ke Trash Google Drive, membuang akses dan log keluar.</p>
     </div>
     <button class="ke-atas" id="keAtas" aria-label="Naik ke atas" hidden>↑</button>
   </div>
@@ -479,6 +482,7 @@
   const rm = sen => (sen / 100).toLocaleString('en-MY', {minimumFractionDigits: 2});
   // Dua bahasa: teks asal Bahasa Melayu dijadikan kunci. Nilai yang disimpan kekal dalam BM.
   const EN = {
+    'Padam akaun & data': 'Delete account & data', 'Memindahkan folder DuitKu ke Trash Google Drive, membuang akses dan log keluar.': 'Moves the DuitKu folder to Google Drive Trash, removes access and signs you out.',
     'Dasar privasi': 'Privacy policy', 'Rekod perbelanjaan, komitmen, tuntutan dan resit anda.': 'Record your expenses, commitments, claims and receipts.',
     'Padam hari': 'Delete day', 'Padam bulan ini': 'Delete this month', 'Padam hasil tapisan': 'Delete filtered results', 'Tindakan ini tidak boleh diundur.': 'This cannot be undone.',
     'Ya, saya mahu padam semuanya': 'Yes, delete all of them', 'Tandakan kotak untuk teruskan.': 'Tick the box to continue.', 'rekod dipadam': 'records deleted',

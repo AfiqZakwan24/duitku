@@ -266,6 +266,9 @@ async function simpanDenganLoading() {
 // ---------- Log masuk ----------
 function pasangLogMasuk() {
   Object.assign(EN, {
+    'Padam akaun & data?': 'Delete account & data?', 'Semua rekod dan resit DuitKu akan dipindahkan ke Trash Google Drive. Muat turun Excel dahulu jika anda masih memerlukannya.': 'All DuitKu records and receipts will be moved to Google Drive Trash. Download the Excel first if you still need them.',
+    'Ya, padam semua data saya': 'Yes, delete all my data', 'Memadam data anda': 'Deleting your data', 'Data tidak dapat dipadam': 'Your data could not be deleted',
+    'Data anda telah dipadam': 'Your data has been deleted', 'Folder DuitKu berada dalam Trash Google Drive. Kosongkan Trash untuk memadamnya terus.': 'The DuitKu folder is in Google Drive Trash. Empty the Trash to delete it for good.',
     'Menyimpan ke Google Drive': 'Saving to Google Drive', 'Sila tunggu, jangan tutup aplikasi.': 'Please wait, do not close the app.',
     'Belum disimpan ke Google Drive': 'Not saved to Google Drive yet', 'Sesi tamat. Log masuk semula untuk menyimpan.': 'Session expired. Sign in again to save.',
     'Semak sambungan internet dan cuba lagi.': 'Check your internet connection and try again.', 'Log masuk semula': 'Sign in again', 'Tutup': 'Close',
@@ -276,6 +279,36 @@ function pasangLogMasuk() {
     'Perubahan belum disimpan. Log keluar juga?': 'Changes are not saved yet. Sign out anyway?', 'Buka resit': 'Open receipt',
   });
   let klien = null, selepasToken = null;
+
+  // DuitKu tiada akaun sendiri: "padam akaun" bermaksud data di Drive dipindahkan ke Trash, akses dibuang, peranti dibersihkan
+  async function padamAkaun() {
+    if (!token) return $('statusSimpan').click();  // sesi tamat: log masuk semula dahulu
+    const jawab = await dialog({
+      icon: 'warning', title: t('Padam akaun & data?'),
+      text: t('Semua rekod dan resit DuitKu akan dipindahkan ke Trash Google Drive. Muat turun Excel dahulu jika anda masih memerlukannya.'),
+      input: 'checkbox', inputPlaceholder: t('Ya, padam semua data saya'), inputValidator: v => v ? undefined : t('Tandakan kotak untuk teruskan.'),
+      showCancelButton: true, confirmButtonText: t('Padam'), cancelButtonText: t('Batal'),
+    });
+    if (!jawab.isConfirmed) return;
+    dialog({title: t('Memadam data anda'), text: t('Sila tunggu, jangan tutup aplikasi.'), allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => Swal.showLoading()});
+    sedia = false;  // hentikan simpanan automatik supaya folder tidak dicipta semula
+    clearTimeout(pemasa);
+    try {
+      await rantaian;  // tunggu simpanan yang sedang berjalan
+      const folderDuitKu = new Set([idUtama, ...(await senaraiFail(`name='DuitKu' and 'root' in parents`)).map(f => f.id)]);
+      for (const id of folderDuitKu) await api(`${API}/${id}`, {method: 'PATCH', ...badanJson({trashed: true})});
+    } catch (e) {
+      console.error(e.message);
+      sedia = true;
+      if (e.status === 401) luputSesi();
+      return dialog({icon: 'error', title: t('Data tidak dapat dipadam'), text: t('Semak sambungan internet dan cuba lagi.')});
+    }
+    belumSimpan = false;
+    await new Promise(siap => { setTimeout(siap, 3000); window.google?.accounts?.oauth2?.revoke(token, siap); });
+    Object.keys(localStorage).filter(k => k.startsWith('duitku-')).forEach(k => localStorage.removeItem(k));
+    await dialog({icon: 'success', title: t('Data anda telah dipadam'), text: t('Folder DuitKu berada dalam Trash Google Drive. Kosongkan Trash untuk memadamnya terus.'), allowOutsideClick: false});
+    location.reload();
+  }
   const gagalMasuk = teks => dialog({icon: 'error', title: t('Log masuk gagal'), text: t(teks)});
 
   function mintaToken(seterusnya, pilihan) {
@@ -359,6 +392,7 @@ function pasangLogMasuk() {
     localStorage.removeItem(KUNCI_SESI);
     location.reload();  // kosongkan semua data dalam memori
   };
+  $('padamAkaun').onclick = padamAkaun;
   $('bahasaMasuk').onclick = () => { $('bahasa').click(); labelMasuk(); };
   labelMasuk();
   addEventListener('beforeunload', e => { if (belumSimpan) e.preventDefault(); });
