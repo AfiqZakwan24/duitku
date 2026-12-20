@@ -16,6 +16,8 @@ Aplikasi web (PWA) untuk merekod perbelanjaan, komitmen, tuntutan dan resit. Dat
 | **Laporan** | Statistik, carta, baki bank, Excel bulanan dan tahunan |
 | **Penyelenggaraan** | Kategori (dengan bank lalai), bank, jenis, import Excel, padam akaun & data |
 
+Belanja boleh ditambah tanpa internet (teks sahaja) dan dihantar ke Drive bila talian kembali.
+
 Juga: dwibahasa (BM / EN), mod terang dan gelap, boleh dipasang pada skrin utama.
 
 Jenis rekod: **Belanja** menolak baki bank, **Simpanan** menambah, **Pindahan** memindahkan antara bank.

@@ -43,7 +43,10 @@
   const dialog = opts => Swal.fire({...(!opts.toast && {heightAuto: false}), background: warna('--panel'), color: warna('--text'), confirmButtonColor: '#6a4cf0', cancelButtonColor: temaTerang() ? '#6b7794' : '#2a3658', ...opts});
   const toast = (title, icon = 'success') => {
     // Mesej "disimpan" ditangguhkan sehingga Google Drive benar-benar menyimpannya
-    if (icon === 'success' && typeof adaPerubahan === 'function' && adaPerubahan()) { mesejSiap = title; return; }
+    if (icon === 'success' && typeof adaPerubahan === 'function') {
+      if (luarTalian || !navigator.onLine) title = t(hanyaRekodBaharu() ? 'Disimpan pada peranti' : 'Tiada internet: belum disimpan, jangan tutup aplikasi');
+      else if (adaPerubahan()) { mesejSiap = title; return; }
+    }
     return dialog({toast: true, position: 'top', icon, titleText: title, showConfirmButton: false, timer: 1800, timerProgressBar: true});
   };
 
@@ -549,7 +552,7 @@
   $('sebelum').title = '←';
   $('selepas').title = '→';
   // Bulan tidak ditukar semasa menaip, menatal cip, atau bila borang, dialog atau Penyelenggaraan dibuka
-  const bolehTukarBulan = sasaran => !sasaran.closest?.('input, select, textarea, [contenteditable], .select2-container, .chips')
+  const bolehTukarBulan = sasaran => !luarTalian && !sasaran.closest?.('input, select, textarea, [contenteditable], .select2-container, .chips')
     && !document.body.classList.contains('keluar') && !document.body.classList.contains('adding') && $('halamanTetapan').hidden
     && !(Swal.isVisible() && !Swal.getPopup().classList.contains('swal2-toast'));
   // Telefon: leret ke kiri untuk bulan seterusnya, ke kanan untuk bulan sebelumnya

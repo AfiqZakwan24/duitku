@@ -212,6 +212,7 @@ function simpanSekarang() {
     try {
       await selaraskan();
       paparStatus(belumSimpan ? 'simpan' : 'siap');
+      simpanPeti();  // yang sudah sampai ke Drive dibuang daripada peti
     } catch (e) {
       console.error(e.message);
       belumSimpan = true;
@@ -255,9 +256,11 @@ function adaPerubahan() {
 let sedangPapar = false, mesejSiap = '';  // mesejSiap: toast yang ditangguhkan sehingga benar-benar disimpan
 // Dipanggil setiap kali paparan dilukis semula; hanya bertindak bila ada perubahan
 function jadualSimpan() {
+  simpanPeti();
   if (!sedia || !adaPerubahan()) return;
   belumSimpan = true;
   clearTimeout(pemasa);
+  if (!navigator.onLine) { paparStatus('gagal'); return segarPeti(); }
   pemasa = setTimeout(simpanDenganLoading, 0);
 }
 // Skrin ditahan dengan loading sehingga Google Drive mengesahkan simpanan
@@ -283,6 +286,62 @@ async function simpanDenganLoading() {
   if (jawab.isConfirmed && !tamat) simpanDenganLoading();
 }
 
+// ---------- Peti keluar: rekod baharu (teks sahaja) disimpan pada peranti sehingga sampai ke Drive ----------
+let luarTalian = false;  // mod luar talian: hanya boleh tambah belanja, Drive tidak disentuh
+const kunciPeti = () => 'duitku-peti-' + emelPengguna;
+const kunciBorang = () => 'duitku-borang-' + emelPengguna;
+const bacaSimpanan = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const bacaPeti = () => bacaSimpanan(kunciPeti()) || [];
+const rekodDrive = () => Object.values(fail).flatMap(f => (f.asas && JSON.parse(f.asas).rekod) || []);
+
+function simpanPeti() {
+  if (!emelPengguna || (!sedia && !luarTalian)) return;
+  let baharu = rekod;
+  if (sedia) {
+    for (const r of rekod) r.id ||= crypto.randomUUID();
+    const diDrive = new Set(rekodDrive().map(r => r.id));
+    baharu = rekod.filter(r => !diDrive.has(r.id));
+    // Senarai untuk mengisi borang semasa tiada internet (tanpa amaun atau baki)
+    localStorage.setItem(kunciBorang(), JSON.stringify({kategori: KATEGORI, tidakAktif: TIDAK_AKTIF, kesan: KESAN, bank: Object.keys(AWAL), bankKategori: BANK_KATEGORI}));
+  }
+  // Gambar resit tidak disimpan dalam peti
+  if (baharu.length) localStorage.setItem(kunciPeti(), JSON.stringify(baharu.map(({fail: _, ...r}) => r.resitId ? r : {...r, resit: ''})));
+  else localStorage.removeItem(kunciPeti());
+  segarPeti();
+}
+
+// Benar jika semua yang belum dihantar ialah rekod teks baharu (selamat walaupun aplikasi ditutup)
+function hanyaRekodBaharu() {
+  if (luarTalian) return true;
+  if (fail['tetapan.json']?.asas !== isiTetapan() || rekod.some(r => r.fail && !r.resitId)) return false;
+  const kini = new Map(rekod.map(r => [r.id, JSON.stringify(tanpaFail(r))]));
+  return rekodDrive().every(r => kini.get(r.id) === JSON.stringify(r));
+}
+
+function segarPeti() {
+  const bilangan = emelPengguna ? bacaPeti().length : 0;
+  $('petiInfo').hidden = !(luarTalian || (!navigator.onLine && (bilangan || belumSimpan)));
+  $('petiInfo').firstElementChild.textContent = `${t(navigator.onLine ? 'Talian sudah ada' : 'Tiada internet')} · ${bilangan} ${t('rekod belum dihantar')}`;
+  $('petiHantar').textContent = t('Hantar sekarang');
+  $('petiHantar').hidden = !navigator.onLine;
+}
+
+function masukLuarTalian(emel) {
+  emelPengguna = emel;
+  const borang = bacaSimpanan(kunciBorang());
+  if (!borang) return false;  // peranti ini belum pernah memuatkan data
+  sedia = false;
+  pasangTetapan({...borang, awal: Object.fromEntries(borang.bank.map(b => [b, 0]))});
+  luarTalian = true;
+  rekod = bacaPeti();
+  belumSimpan = rekod.length > 0;
+  document.body.classList.remove('keluar');
+  document.body.classList.add('luartalian');
+  halaman('Utama');
+  lukis();
+  return true;
+}
+
 // ---------- Log masuk ----------
 function pasangLogMasuk() {
   Object.assign(EN, {
@@ -292,6 +351,9 @@ function pasangLogMasuk() {
     'Menyimpan ke Google Drive': 'Saving to Google Drive', 'Sila tunggu, jangan tutup aplikasi.': 'Please wait, do not close the app.',
     'Belum disimpan ke Google Drive': 'Not saved to Google Drive yet', 'Sesi tamat. Log masuk semula untuk menyimpan.': 'Session expired. Sign in again to save.',
     'Semak sambungan internet dan cuba lagi.': 'Check your internet connection and try again.', 'Log masuk semula': 'Sign in again', 'Tutup': 'Close',
+    'Talian sudah ada': 'Back online', 'Tiada internet': 'No internet', 'rekod belum dihantar': 'records not sent yet', 'Hantar sekarang': 'Send now',
+    'Ketik "Hantar sekarang" untuk log masuk semula.': 'Tap "Send now" to sign in again.',
+    'Disimpan pada peranti': 'Saved on this device', 'Tiada internet: belum disimpan, jangan tutup aplikasi': 'No internet: not saved yet, keep the app open',
     'Menyimpan': 'Saving', 'Cuba lagi': 'Retry', 'Sesi tamat': 'Session expired', 'Memuatkan data anda': 'Loading your data',
     'Gagal memuatkan data': 'Could not load your data', 'Semak internet dan pastikan Google Drive API sudah dihidupkan.': 'Check your internet and make sure the Google Drive API is enabled.',
     'Kebenaran Drive diperlukan untuk menyimpan rekod anda.': 'Drive permission is needed to save your records.',
@@ -361,12 +423,27 @@ function pasangLogMasuk() {
   }
 
   async function bukaAplikasi() {
+    const tadiLuarTalian = luarTalian;
+    luarTalian = false;
+    sedia = false;
+    document.body.classList.remove('luartalian');
     dialog({title: t('Memuatkan data anda'), allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading()});
     try {
       await muatData();
+      // Rekod dalam peti dicantumkan; yang sudah ada di Drive tidak digandakan
+      const tertunda = bacaPeti();
+      if (tertunda.length) {
+        await muatBulan([...new Set(tertunda.map(r => r.tarikh.slice(0, 7)))]);
+        const ada = new Set(rekod.map(r => r.id));
+        rekod = rekod.concat(tertunda.filter(r => !ada.has(r.id)));
+      }
     } catch (e) {
       console.error(e.message);
       if (e.status === 401) luputSesi();
+      if ((!e.status || tadiLuarTalian) && masukLuarTalian(emelPengguna)) {
+        if (e.status === 401) return dialog({icon: 'info', title: t('Sesi tamat'), text: t('Ketik "Hantar sekarang" untuk log masuk semula.')});
+        return Swal.close();
+      }
       token = null;
       labelMasuk();
       return dialog({icon: 'error', title: t('Gagal memuatkan data'), text: t('Semak internet dan pastikan Google Drive API sudah dihidupkan.')});
@@ -389,6 +466,7 @@ function pasangLogMasuk() {
   }
   $('masuk').onclick = () => {
     const emel = bacaSesi()?.emel;
+    if (!navigator.onLine && emel && masukLuarTalian(emel)) return;
     mintaToken(selesaiMasuk, emel ? {prompt: '', login_hint: emel} : {prompt: 'select_account'});
   };
   $('akaunLain').onclick = () => mintaToken(selesaiMasuk, {prompt: 'select_account'});
@@ -409,10 +487,23 @@ function pasangLogMasuk() {
       if (!pasti.isConfirmed) return;
       belumSimpan = false;
     }
+    localStorage.removeItem(kunciPeti());
+    localStorage.removeItem(kunciBorang());
     localStorage.removeItem(KUNCI_SESI);
     location.reload();  // kosongkan semua data dalam memori
   };
   $('padamAkaun').onclick = padamAkaun;
+  $('petiHantar').onclick = () => {
+    if (!token) return mintaToken(selesaiMasuk, {prompt: '', login_hint: emelPengguna});  // tetingkap Google perlu ketikan
+    if (luarTalian) return bukaAplikasi();
+    simpanDenganLoading();
+  };
+  addEventListener('offline', segarPeti);
+  addEventListener('online', () => {
+    segarPeti();
+    if (luarTalian) { if (token) bukaAplikasi(); }
+    else if (belumSimpan) simpanDenganLoading();
+  });
   $('bahasaMasuk').onclick = () => { $('bahasa').click(); labelMasuk(); };
   labelMasuk();
   addEventListener('beforeunload', e => { if (belumSimpan) e.preventDefault(); });
@@ -422,5 +513,5 @@ function pasangLogMasuk() {
     token = sesi.token;
     emelPengguna = sesi.emel;
     bukaAplikasi();
-  }
+  } else if (!navigator.onLine && sesi?.emel) masukLuarTalian(sesi.emel);
 }

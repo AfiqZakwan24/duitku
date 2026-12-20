@@ -69,6 +69,8 @@
   .amaran{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--kuning) 40%,transparent);border-radius:12px;background:color-mix(in srgb,var(--kuning) 8%,transparent);font-size:13px}
   .amaran button{flex:none;min-height:40px;padding:0 12px;border-radius:10px;font-size:12px}
   .ghost.buang{color:var(--merah);font-size:13px}
+  /* Mod luar talian: hanya tambah belanja */
+  body.luartalian :is(.nav, .bulan, #amaranBulan, .card, .tapis, .padam, #navTetapan, #statusSimpan, .baris-pilih .baru, #jenis .baru, .label-resit, #tambah .resit){display:none !important}
   .kosong{padding:24px 0;text-align:center;color:var(--muted);font-size:14px}
   .ke-atas{position:sticky;bottom:-74px;display:block;width:48px;height:48px;border-radius:50%;font-size:22px;color:var(--cyan);border-color:color-mix(in srgb,var(--cyan) 40%,transparent);background:color-mix(in srgb,var(--panel) 93%,transparent)}
   .peringatan{width:100%;min-height:44px;margin-top:8px;border-radius:12px;border-color:color-mix(in srgb,var(--kuning) 40%,transparent);background:color-mix(in srgb,var(--kuning) 8%,transparent);font-size:13px}
@@ -336,6 +338,7 @@
       <input type="month" id="pilihBulan" tabindex="-1">
       <button class="ghost" id="selepas">›</button>
     </div>
+    <div class="amaran" id="petiInfo" hidden><span></span><button id="petiHantar"></button></div>
     <div class="amaran" id="amaranBulan" hidden><span></span><button id="bulanIni">Kembali ke bulan ini</button></div>
     <div id="halamanUtama">
     <button class="peringatan" id="peringatan" hidden></button>
@@ -458,7 +461,7 @@
       <div class="label">Ke bank</div>
       <div class="baris-pilih"><select class="field" id="ke" aria-label="Ke bank"></select><button type="button" class="baru" data-baru="bank" aria-label="Tambah">+</button></div>
     </div>
-    <div class="label">Resit</div>
+    <div class="label label-resit">Resit</div>
     <label class="resit"><span id="teksResit"></span><input type="file" id="failResit" accept="image/*,application/pdf"></label>
     <a class="buka-resit" id="bukaResit" target="_blank" rel="noopener" hidden>Buka resit</a>
   </div>
