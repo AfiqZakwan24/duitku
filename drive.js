@@ -74,13 +74,16 @@ const tanpaFail = ({fail: _, ...r}) => r;
 const namaData = b => b + '.json';
 const isiTetapan = () => JSON.stringify({kategori: KATEGORI, tidakAktif: TIDAK_AKTIF, kesan: KESAN, awal: AWAL, bankKategori: BANK_KATEGORI, komitmen});
 const isiBulan = b => JSON.stringify({rekod: rekod.filter(r => r.tarikh.startsWith(b)).map(tanpaFail)});
+// Kandungan tetapan.json disahkan bentuknya sebelum digunakan
+const namaSah = n => typeof n === 'string' && n !== '' && !(n in {});
+const petaSah = (objek, sah) => Object.fromEntries(Object.entries(objek || {}).filter(([k, v]) => namaSah(k) && sah(v)));
 function pasangTetapan(d) {
-  KATEGORI = d.kategori;
-  TIDAK_AKTIF = d.tidakAktif || [];
-  KESAN = d.kesan;
-  AWAL = d.awal;
-  BANK_KATEGORI = d.bankKategori || {};
-  komitmen = d.komitmen;
+  KATEGORI = d.kategori.filter(namaSah);
+  TIDAK_AKTIF = (d.tidakAktif || []).filter(namaSah);
+  KESAN = petaSah(d.kesan, v => ['tolak', 'tambah', 'pindah'].includes(v));
+  AWAL = petaSah(d.awal, Number.isFinite);
+  BANK_KATEGORI = petaSah(d.bankKategori, namaSah);
+  komitmen = Array.isArray(d.komitmen) ? d.komitmen : [];
 }
 
 // Gabungan bila peranti lain sudah mengubah fail yang sama: perubahan di sini diutamakan

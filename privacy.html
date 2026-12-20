@@ -2,13 +2,11 @@
 <html lang="ms">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dasar Privasi – DuitKu</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<script>
-  // Ikut tema dan bahasa yang dipilih dalam aplikasi
-  document.documentElement.dataset.tema = localStorage.getItem('duitku-tema') || (matchMedia('(prefers-color-scheme: light)').matches ? 'terang' : 'gelap');
-</script>
+<script src="tema.js"></script>
 <style>
   :root{--bg:#070a15;--text:#eaf1ff;--muted:#8b9ac0;--aksen:#37e6ff;--line:#1e2a47}
   :root[data-tema="terang"]{--bg:#f3f6fc;--text:#121a2e;--muted:#515d7b;--aksen:#006f9e;--line:#d3dcee}
@@ -104,21 +102,6 @@
     <p>Changes to this policy will appear on this page. For questions, open an issue on <a href="https://github.com/AfiqZakwan24/duitku/issues">DuitKu on GitHub</a>. That page is public, so do not post personal or financial information there.</p>
   </section>
 </main>
-<script>
-  let bahasa = localStorage.getItem('duitku-bahasa') === 'en' ? 'en' : 'ms';
-  const papar = () => {
-    document.documentElement.lang = bahasa;
-    document.title = bahasa === 'en' ? 'Privacy Policy – DuitKu' : 'Dasar Privasi – DuitKu';
-    document.getElementById('ms').hidden = bahasa === 'en';
-    document.getElementById('en').hidden = bahasa !== 'en';
-    document.getElementById('bahasa').textContent = bahasa === 'en' ? 'BM' : 'EN';
-  };
-  document.getElementById('bahasa').onclick = () => {
-    bahasa = bahasa === 'en' ? 'ms' : 'en';
-    localStorage.setItem('duitku-bahasa', bahasa);
-    papar();
-  };
-  papar();
-</script>
+<script src="privacy.js"></script>
 </body>
 </html>

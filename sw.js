@@ -1,6 +1,6 @@
 // Rangkaian dahulu, cache sebagai sandaran bila tiada internet.
-const CACHE = 'duitku-lakaran-v33';
-const FAIL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'drive.js', 'privacy.html', 'https://cdn.jsdelivr.net/npm/sweetalert2@11'];
+const CACHE = 'duitku-lakaran-v34';
+const FAIL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'drive.js', 'app.js', 'tema.js', 'privacy.html', 'privacy.js', 'https://cdn.jsdelivr.net/npm/sweetalert2@11.26.28/dist/sweetalert2.all.min.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FAIL)).then(() => self.skipWaiting()));

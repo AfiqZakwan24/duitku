@@ -51,7 +51,8 @@ HTML, CSS dan JavaScript biasa; tiada langkah binaan.
 
 | Fail | Kandungan |
 |---|---|
-| `index.html` | Antara muka dan logik aplikasi |
+| `index.html` | Antara muka dan gaya |
+| `app.js` | Logik aplikasi |
 | `drive.js` | Log masuk Google dan penyegerakan Drive |
 | `sw.js` | Service worker (rangkaian dahulu, cache bila offline) |
 | `privacy.html` | Dasar privasi |
@@ -71,4 +72,4 @@ Untuk guna salinan anda sendiri:
 3. Gantikan `CLIENT_ID` dalam `drive.js`. *Client secret* tidak diperlukan dan jangan sekali-kali dimasukkan ke dalam kod.
 4. Naikkan nombor `CACHE` dalam `sw.js` setiap kali fail aplikasi berubah.
 
-Pustaka (SweetAlert2, Select2, jQuery, ExcelJS, JSZip) dimuatkan daripada jsDelivr.
+Pustaka (SweetAlert2, Select2, jQuery, ExcelJS, JSZip) dimuatkan daripada jsDelivr pada versi tetap dengan semakan integriti (SRI). Bila menukar versi, kemas kini hash-nya juga. Content-Security-Policy tidak membenarkan skrip sebaris.
