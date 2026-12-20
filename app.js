@@ -521,12 +521,27 @@
   $('selepas').onclick = () => anjak(1);
   $('sebelum').title = '←';
   $('selepas').title = '→';
-  // Anak panah kiri/kanan menukar bulan, kecuali semasa menaip, borang atau dialog dibuka
+  // Bulan tidak ditukar semasa menaip, menatal cip, atau bila borang, dialog atau Penyelenggaraan dibuka
+  const bolehTukarBulan = sasaran => !sasaran.closest?.('input, select, textarea, [contenteditable], .select2-container, .chips')
+    && !document.body.classList.contains('keluar') && !document.body.classList.contains('adding') && $('halamanTetapan').hidden
+    && !(Swal.isVisible() && !Swal.getPopup().classList.contains('swal2-toast'));
+  // Telefon: leret ke kiri untuk bulan seterusnya, ke kanan untuk bulan sebelumnya
+  let mulaLeret = null;
+  $('utama').addEventListener('touchstart', e => {
+    const s = e.touches[0];
+    mulaLeret = e.touches.length === 1 && bolehTukarBulan(e.target) ? {x: s.clientX, y: s.clientY, masa: Date.now()} : null;
+  }, {passive: true});
+  $('utama').addEventListener('touchend', e => {
+    if (!mulaLeret) return;
+    const s = e.changedTouches[0], dx = s.clientX - mulaLeret.x, dy = s.clientY - mulaLeret.y, pantas = Date.now() - mulaLeret.masa < 600;
+    mulaLeret = null;
+    // Mesti jelas mendatar, supaya menatal ke atas/bawah tidak menukar bulan
+    if (pantas && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) anjak(dx < 0 ? 1 : -1);
+  }, {passive: true});
+  // Anak panah kiri/kanan menukar bulan
   document.addEventListener('keydown', e => {
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    if (e.target.closest?.('input, select, textarea, [contenteditable], .select2-container')) return;
-    if (document.body.classList.contains('keluar') || document.body.classList.contains('adding') || !$('halamanTetapan').hidden) return;
-    if (Swal.isVisible() && !Swal.getPopup().classList.contains('swal2-toast')) return;
+    if (!bolehTukarBulan(e.target)) return;
     e.preventDefault();
     anjak(e.key === 'ArrowLeft' ? -1 : 1);
   });
