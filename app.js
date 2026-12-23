@@ -1262,7 +1262,7 @@
   // ---------- Import daripada Excel (susun atur templat, atau muat turun DuitKu sendiri) ----------
   // Fail dibaca dalam pelayar sahaja. Lajur setiap hari: Kenyataan, Kategori, [Bank], Amaun; tarikh di atas kepala lajur.
   Object.assign(EN, {
-    'Memuatkan data': 'Loading data', 'Sesi tamat. Ketik "Sesi tamat" di bahagian atas untuk log masuk semula.': 'Session expired. Tap "Session expired" at the top to sign in again.',
+    'Memuatkan data': 'Loading data', 'Tidak dapat memuatkan data terkini': 'Could not load the latest data', 'Sesi tamat. Ketik "Sesi tamat" di bahagian atas untuk log masuk semula.': 'Session expired. Tap "Session expired" at the top to sign in again.',
     'Membaca fail': 'Reading the file', 'Tidak dapat membaca fail ini.': 'This file could not be read.',
     'Tiada rekod ditemui. Pastikan fail mengikut susun atur templat.': 'No records found. Make sure the file follows the template layout.',
     'Bank untuk rekod tanpa bank': 'Bank for records without a bank', 
@@ -1527,12 +1527,30 @@
   const kawasan = $('keAtas').parentElement;
   kawasan.addEventListener('scroll', () => $('keAtas').hidden = kawasan.scrollTop < 200);
   $('keAtas').onclick = () => kawasan.scrollTo({top: 0, behavior: 'smooth'});
-  $('navUtama').onclick = () => halaman('Utama');
-  $('navKomitmen').onclick = $('peringatan').onclick = () => halaman('Komitmen');
-  $('navLaporan').onclick = () => halaman('Laporan');
-  $('navTuntutan').onclick = () => halaman('Tuntutan');
-  $('navTetapan').onclick = () => halaman('Tetapan');
-  $('kembali').onclick = () => halaman('Utama');
+  // Setiap kali pengguna menukar halaman, data terkini diambil daripada Drive
+  async function pergiHalaman(nama) {
+    if (document.body.classList.contains('adding')) tutupBorang();
+    if (sedia && token && navigator.onLine) {
+      dialog({title: t('Memuatkan data'), allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => Swal.showLoading()});
+      try {
+        await segarData(() => bulanPerlu(nama, bulan));
+        Swal.close();
+      } catch (e) {
+        console.error(e.message);
+        if (e.status === 401) { luputSesi(); paparStatus('tamat'); }
+        Swal.close();
+        toast(t('Tidak dapat memuatkan data terkini'), 'warning');
+      }
+    }
+    await halaman(nama);
+    lukis();
+  }
+  $('navUtama').onclick = () => pergiHalaman('Utama');
+  $('navKomitmen').onclick = $('peringatan').onclick = () => pergiHalaman('Komitmen');
+  $('navLaporan').onclick = () => pergiHalaman('Laporan');
+  $('navTuntutan').onclick = () => pergiHalaman('Tuntutan');
+  $('navTetapan').onclick = () => pergiHalaman('Tetapan');
+  $('kembali').onclick = () => pergiHalaman('Utama');
   $('buka').onclick = () => bukaBorang();
   $('tutup').onclick = tutupBorang;
   document.addEventListener('keydown', e => {

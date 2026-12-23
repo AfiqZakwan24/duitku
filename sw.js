@@ -1,5 +1,5 @@
 // Rangkaian dahulu, cache sebagai sandaran bila tiada internet.
-const CACHE = 'duitku-lakaran-v39';
+const CACHE = 'duitku-lakaran-v40';
 const FAIL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'drive.js', 'app.js', 'tema.js', 'privacy.html', 'privacy.js', 'https://cdn.jsdelivr.net/npm/sweetalert2@11.26.28/dist/sweetalert2.all.min.js', 'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js', 'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', 'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css'];
 
 self.addEventListener('install', e => {

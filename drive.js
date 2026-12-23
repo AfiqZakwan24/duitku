@@ -130,6 +130,33 @@ async function muatData() {
   await muatBulan([BULAN_INI, anjakBulan(BULAN_INI, -1)]);  // bulan lalu: komitmen yang dibayar awal
 }
 
+// Ambil perubahan terkini daripada Drive (cth. dibuat pada peranti lain). Hanya fail yang versinya berubah dimuat turun semula.
+async function segarData(bulanDiperlukan) {
+  await rantaian;
+  if (adaPerubahan()) await simpanSekarang();
+  if (adaPerubahan()) return;  // masih ada yang belum disimpan: jangan timpa data pada peranti
+  const [[tetapan], senaraiData] = await Promise.all([senaraiFail(`name='tetapan.json' and '${idUtama}' in parents`), senaraiFail(`'${idData}' in parents`)]);
+  if (tetapan && tetapan.version !== fail['tetapan.json']?.version) {
+    pasangTetapan(await apiJson(`${API}/${tetapan.id}?alt=media`));
+    fail['tetapan.json'] = {id: tetapan.id, version: tetapan.version, asas: isiTetapan()};
+  }
+  const jauh = new Map(senaraiData.filter(f => /^\d{4}-\d{2}\.json$/.test(f.name)).map(f => [f.name, f]));
+  const muatSemula = [];
+  for (const nama of new Set([...jauh.keys(), ...bulanFail().map(namaData)])) {
+    const baharu = jauh.get(nama), lama = fail[nama], b = nama.slice(0, 7);
+    if (baharu && lama && baharu.version === lama.version) continue;
+    if (lama?.asas !== undefined) {
+      // Buang data lama bulan itu. Resitnya turut dikeluarkan daripada senarai supaya tidak dianggap dipadam.
+      for (const r of JSON.parse(lama.asas).rekod) if (r.resitId) resitDirujuk.delete(r.resitId);
+      rekod = rekod.filter(r => !r.tarikh.startsWith(b));
+      muatSemula.push(b);
+    }
+    if (baharu) fail[nama] = {id: baharu.id, version: baharu.version};
+    else delete fail[nama];
+  }
+  await muatBulan([...new Set([...muatSemula, ...bulanDiperlukan()])]);
+}
+
 // ---------- Simpan ----------
 async function folderResit(lokasi) {
   if (folder[lokasi]) return folder[lokasi];
