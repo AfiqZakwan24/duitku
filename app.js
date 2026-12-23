@@ -790,7 +790,7 @@
 
   // ---------- Lampiran resit (lakaran: disimpan dalam memori sahaja) ----------
   Object.assign(EN, {
-    'Muat turun Excel': 'Download Excel', 'Muat turun resit (ZIP)': 'Download receipts (ZIP)', 'ada resit': 'with receipt',
+    'Muat turun Excel': 'Download Excel', 'Menyediakan fail…': 'Preparing file…', 'Fail tidak dapat disediakan. Cuba lagi.': 'The file could not be prepared. Try again.', 'Muat turun resit (ZIP)': 'Download receipts (ZIP)', 'ada resit': 'with receipt',
     'Tiada perbelanjaan bulan ini': 'No expenses this month', 'Tiada resit': 'No receipt', 'Kenyataan': 'Description', 'Amaun (RM)': 'Amount (RM)', 'Resit': 'Receipt',
     'Gagal memuatkan pustaka. Semak sambungan internet.': 'Could not load the library. Check your internet connection.',
     'Resit mestilah gambar atau PDF, maksimum 5MB.': 'The receipt must be an image or PDF, 5MB at most.',
@@ -858,10 +858,11 @@
     const pilih = senaraiTuntutan(), berfail = pilih.filter(r => r.resit).length;
     $('jumlahTuntutan').textContent = 'RM ' + rm(tambah(pilih));
     $('bilanganTuntutan').textContent = `${pilih.length} ${t('rekod')} · ${berfail} ${t('ada resit')}`;
-    $('eksportExcel').textContent = '⬇ ' + t('Muat turun Excel');
-    $('eksportZip').textContent = '⬇ ' + t('Muat turun resit (ZIP)');
-    $('eksportExcel').disabled = !pilih.length;
-    $('eksportZip').disabled = !berfail;
+    for (const [id, teks, boleh] of [['eksportExcel', 'Muat turun Excel', pilih.length], ['eksportZip', 'Muat turun resit (ZIP)', berfail]]) {
+      if ($(id).classList.contains('muat')) continue;  // muat turun sedang berjalan, kekalkan loading
+      $(id).textContent = '⬇ ' + t(teks);
+      $(id).disabled = !boleh;
+    }
     const senarai = $('senaraiTuntutan');
     senarai.replaceChildren();
     if (!pilih.length) senarai.append(el('div', 'kosong', t('Tiada perbelanjaan bulan ini')));
@@ -892,7 +893,27 @@
   const namaFail = hujung => `DuitKu_Tuntutan_${namaSelamat(t(katTuntutan))}_${bulan}.${hujung}`;
   const gagalMuat = () => dialog({icon: 'error', title: t('Gagal memuatkan pustaka. Semak sambungan internet.')});
 
-  $('eksportExcel').onclick = async () => {
+  // Butang memaparkan loading sehingga fail siap dimuat turun, dan tidak boleh ditekan dua kali
+  async function denganLoading(butang, kerja) {
+    butang.classList.add('muat');
+    butang.disabled = true;
+    butang.setAttribute('aria-busy', 'true');
+    butang.textContent = t('Menyediakan fail…');
+    await new Promise(siap => setTimeout(siap, 50));  // beri masa loading dilukis sebelum kerja berat
+    try {
+      await kerja();
+    } catch (e) {
+      console.error(e.message);
+      dialog({icon: 'error', title: t('Fail tidak dapat disediakan. Cuba lagi.')});
+    } finally {
+      butang.classList.remove('muat');
+      butang.removeAttribute('aria-busy');
+      lukisTuntutan();
+    }
+  }
+
+  $('eksportExcel').onclick = () => denganLoading($('eksportExcel'), async () => {
+    const nama = namaFail('xlsx');
     try { await muat('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'); } catch { return gagalMuat(); }
     const pilih = senaraiTuntutan(), buku = new ExcelJS.Workbook(), helaian = buku.addWorksheet(t('Tuntutan'));
     helaian.columns = [6, 14, 36, 24, 14, 14, 14, 48].map(width => ({width}));
@@ -907,16 +928,17 @@
     const akhir = helaian.rowCount;
     helaian.addRow(['', '', '', '', '', t('Jumlah'), {formula: `SUM(G4:G${akhir})`, result: tambah(pilih) / 100}]).font = {bold: true};
     helaian.getColumn(7).numFmt = '#,##0.00';
-    muatTurun(new Blob([await buku.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), namaFail('xlsx'));
-  };
-  $('eksportZip').onclick = async () => {
+    muatTurun(new Blob([await buku.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), nama);
+  });
+  $('eksportZip').onclick = () => denganLoading($('eksportZip'), async () => {
+    const nama = namaFail('zip'), senarai = senaraiTuntutan();
     try { await muat('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'); } catch { return gagalMuat(); }
     const zip = new JSZip();
     try {
-      for (const [i, r] of senaraiTuntutan().entries()) if (r.resit) zip.file(namaResit(r, i), r.fail || await muatTurunResit(r.resitId));
+      for (const [i, r] of senarai.entries()) if (r.resit) zip.file(namaResit(r, i), r.fail || await muatTurunResit(r.resitId));
     } catch { return dialog({icon: 'error', title: t('Gagal memuatkan data')}); }
-    muatTurun(await zip.generateAsync({type: 'blob'}), namaFail('zip'));
-  };
+    muatTurun(await zip.generateAsync({type: 'blob'}), nama);
+  });
 
   // ---------- Modul Laporan ----------
   // Satu warna untuk magnitud; setiap palang dilabel terus, jadi tiada legenda

@@ -98,6 +98,9 @@
   .resit:focus-within{outline:2px solid var(--cyan)}
   .eksport{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .eksport button{flex:1 1 140px;min-height:46px;border-radius:14px;font-size:13px;font-weight:600;border-color:var(--cyan)}
+  .eksport button.muat{opacity:1 !important;cursor:progress}
+  .eksport button.muat::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid var(--cyan);border-right-color:transparent;border-radius:50%;animation:pusing .8s linear infinite}
+  @keyframes pusing{to{transform:rotate(360deg)}}
   .eksport button:disabled{opacity:.35;cursor:default}
   .tajuk-lap{margin:18px 4px 6px}
   .palang{padding:6px 12px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
