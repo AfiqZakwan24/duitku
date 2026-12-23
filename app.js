@@ -198,10 +198,11 @@
     lukisTuntutan();
     lukisLaporan();
     lukisStatistik();
-    $('eksportBulan').textContent = '⬇ ' + t('Excel bulan ini');
-    $('eksportTahun').textContent = `⬇ ${t('Excel tahun')} ${bulan.slice(0, 4)}`;
-    $('eksportTahun').disabled = !rekod.some(r => r.tarikh.startsWith(bulan.slice(0, 4)));
-    $('eksportBulan').disabled = !rekod.some(r => r.tarikh.startsWith(bulan));
+    for (const [id, teks, awalan] of [['eksportBulan', '⬇ ' + t('Excel bulan ini'), bulan], ['eksportTahun', `⬇ ${t('Excel tahun')} ${bulan.slice(0, 4)}`, bulan.slice(0, 4)]]) {
+      if ($(id).classList.contains('muat')) continue;  // muat turun sedang berjalan, kekalkan loading
+      $(id).textContent = teks;
+      $(id).disabled = !rekod.some(r => r.tarikh.startsWith(awalan));
+    }
     const ditapis = segarTapis();
     const bulanan = rekod.filter(r => r.tarikh.startsWith(bulan) && padanTapis(r)).sort((a, b) => b.tarikh.localeCompare(a.tarikh));
     const ikut = {};
@@ -908,7 +909,7 @@
     } finally {
       butang.classList.remove('muat');
       butang.removeAttribute('aria-busy');
-      lukisTuntutan();
+      lukis();  // pulihkan teks dan keadaan butang
     }
   }
 
@@ -1047,18 +1048,19 @@
   }
   // Satu bulan, atau satu tahun dengan satu sheet bagi setiap bulan
   async function eksportPerbelanjaan(tahunan) {
+    const dipilih = bulan;  // diambil sebelum menunggu, supaya menukar bulan tidak mengubah fail ini
     try { await muat('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'); } catch { return gagalMuat(); }
-    const tahun = bulan.slice(0, 4), buku = new ExcelJS.Workbook();
+    const tahun = dipilih.slice(0, 4), buku = new ExcelJS.Workbook();
     if (tahunan) {
       for (let m = 1; m <= 12; m++) {
         const b = `${tahun}-${String(m).padStart(2, '0')}`;
         helaianBulan(buku, b, format(b + '-01', {month: 'long'}));
       }
-    } else helaianBulan(buku, bulan, 'Sheet 1');
-    muatTurun(new Blob([await buku.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `DuitKu_Perbelanjaan_${tahunan ? tahun : bulan}.xlsx`);
+    } else helaianBulan(buku, dipilih, 'Sheet 1');
+    muatTurun(new Blob([await buku.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `DuitKu_Perbelanjaan_${tahunan ? tahun : dipilih}.xlsx`);
   }
-  $('eksportBulan').onclick = () => eksportPerbelanjaan(false);
-  $('eksportTahun').onclick = () => eksportPerbelanjaan(true);
+  $('eksportBulan').onclick = () => denganLoading($('eksportBulan'), () => eksportPerbelanjaan(false));
+  $('eksportTahun').onclick = () => denganLoading($('eksportTahun'), () => eksportPerbelanjaan(true));
 
   // ---------- Statistik laporan ----------
   function lukisStatistik() {
